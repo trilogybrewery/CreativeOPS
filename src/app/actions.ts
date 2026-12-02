@@ -160,6 +160,18 @@ export async function publishDateAction(fd: FormData) {
 export async function publishAction(fd: FormData) {
   await onTicket(fd, (u, t) => T.publish(u, t, Number(fd.get('actual')) || 0));
 }
+/** Chat di ticket: dikirim tanpa reload halaman. */
+export async function sendChatAction(id: number, text: string): Promise<{ error?: string; id?: number }> {
+  const u = await requireUser();
+  const t = T.getTicket(Number(id));
+  if (!t || !T.canView(u, t)) return { error: 'Ticket tidak ditemukan.' };
+  try {
+    return { id: T.addComment(u, t, String(text ?? '')) };
+  } catch (e) {
+    if (e instanceof T.Refused) return { error: e.message };
+    throw e;
+  }
+}
 export async function commentAction(fd: FormData) {
   await onTicket(fd, (u, t) => T.addComment(u, t, str(fd, 'text')));
 }

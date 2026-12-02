@@ -345,15 +345,48 @@ export function publish(u: User, t: Ticket, actual: number) {
   logEvent(t.id, u.id, 'done', 'Selesai / published');
   notify([...requesterIds(t), t.pic_id].filter((id) => id !== u.id), `Selesai dan published: ${label(t)}`, t.id);
 }
-export function addComment(u: User, t: Ticket, text: string) {
+/* ---------- chat di ticket ---------- */
+export const CHAT_MAX = 4000;
+/**
+ * Kirim pesan chat. Disimpan sebagai event 'comment', jadi komentar lama ikut tampil di chat.
+ * Penerima notifikasi: pemegang tahap, requester, PIC, dan semua yang pernah ikut chat.
+ * Supaya tidak banjir notifikasi, orang yang masih punya notifikasi chat belum dibaca
+ * untuk ticket ini tidak dikirimi lagi sampai dia membuka ticket-nya.
+ */
+export function addComment(u: User, t: Ticket, text: string): number {
   need(u.role !== 'viewer', 'Viewer hanya bisa melihat.');
   need(canView(u, t), 'Tidak ada akses.');
-  need(text.trim(), 'Komentar kosong.');
-  logEvent(t.id, u.id, 'comment', text.trim());
+  const msg = text.trim();
+  need(msg, 'Pesan kosong.');
+  need(msg.length <= CHAT_MAX, `Pesan maksimal ${CHAT_MAX} karakter.`);
+  const r = db()
+    .prepare("INSERT INTO events(ticket_id, user_id, kind, issue, text, at) VALUES (?, ?, 'comment', '', ?, ?)")
+    .run(t.id, u.id, msg, new Date().toISOString());
   const who = new Set<number>([...ownersOf(t, t.stage), ...requesterIds(t)]);
   if (t.pic_id) who.add(t.pic_id);
+  for (const x of db().prepare("SELECT DISTINCT user_id FROM events WHERE ticket_id = ? AND kind = 'comment' AND user_id IS NOT NULL").all(t.id) as Row[]) who.add(x.user_id);
   who.delete(u.id);
-  notify([...who], `${u.name} berkomentar di ${label(t)}: ${text.trim().slice(0, 120)}`, t.id);
+  const pending = new Set(
+    (db().prepare("SELECT DISTINCT user_id FROM notifications WHERE ticket_id = ? AND read_at IS NULL AND dedupe LIKE 'chat:%'").all(t.id) as Row[]).map((x) => x.user_id)
+  );
+  const fresh = [...who].filter((id) => !pending.has(id));
+  if (fresh.length) notify(fresh, `${u.name} di chat ${label(t)}: ${msg.slice(0, 120)}`, t.id, `chat:${t.id}:${r.lastInsertRowid}`);
+  return Number(r.lastInsertRowid);
+}
+export function chatMessages(ticketId: number, afterId = 0): Row[] {
+  return db()
+    .prepare(
+      `SELECT e.id, e.user_id, e.text, e.at, u.name AS user_name, u.role AS user_role
+       FROM events e LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.ticket_id = ? AND e.kind = 'comment' AND e.id > ? ORDER BY e.id`
+    )
+    .all(ticketId, afterId) as Row[];
+}
+/** Tandai notifikasi chat ticket ini sudah dibaca (dipanggil saat chat dibuka). */
+export function markChatRead(u: User, ticketId: number) {
+  db()
+    .prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND ticket_id = ? AND read_at IS NULL AND dedupe LIKE 'chat:%'")
+    .run(new Date().toISOString(), u.id, ticketId);
 }
 
 /* ---------- file ---------- */

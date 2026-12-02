@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import TicketChat, { ChatMsg } from '@/components/TicketChat';
 import { notFound } from 'next/navigation';
 import * as A from '../../../actions';
 import { requireUser, User } from '@/lib/auth';
@@ -316,7 +317,9 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const t = T.getTicket(Number(id));
   if (!t || !T.canView(u, t)) notFound();
   const files = T.ticketFiles(t.id);
-  const events = T.ticketEvents(t.id);
+  const activity = T.ticketEvents(t.id).filter((e) => e.kind !== 'comment');
+  const chat = T.chatMessages(t.id);
+  T.markChatRead(u, t.id);
   const types = T.typesMap();
   const staff = T.isStaff(u);
   const canEdit = !t.done && (staff || (u.role === 'requester' && t.stage <= 2));
@@ -398,37 +401,24 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
             <FileBlock u={u} t={t} category="fa" files={files} />
 
             <section className="panel">
-              <div className="panel-h"><h3>Aktivitas & komentar</h3></div>
-              {u.role !== 'viewer' ? (
-                <form action={A.commentAction} className="row" style={{ alignItems: 'flex-start' }}>
-                  <Id t={t} />
-                  <textarea className="field grow" style={{ width: 'auto', minHeight: 44 }} name="text" placeholder="Tulis komentar untuk tim di ticket ini" aria-label="Komentar" required />
-                  <button className="btn">Kirim</button>
-                </form>
-              ) : null}
+              <div className="panel-h"><h3>Aktivitas</h3></div>
               <div className="feed">
-                {events.map((e) =>
-                  e.kind === 'comment' ? (
-                    <div className="feed-i c" key={e.id}>
-                      <Avatar name={e.user_name} />
-                      <div className="b"><b>{e.user_name}</b> <small>{fmtDateTime(e.at)}</small><div className="prose">{e.text}</div></div>
+                {activity.map((e) => (
+                  <div className="feed-i" key={e.id}>
+                    <Avatar name={e.user_name} />
+                    <div className="b">
+                      <span><b>{e.user_name || 'Sistem'}</b> {EVENT_LABEL[e.kind] || e.kind}{e.issue ? `: ${ISSUES[e.issue]?.label || e.issue}` : ''}</span>{' '}
+                      <small>{fmtDateTime(e.at)}</small>
+                      {e.text ? <div className="muted prose">{e.text}</div> : null}
                     </div>
-                  ) : (
-                    <div className="feed-i" key={e.id}>
-                      <Avatar name={e.user_name} />
-                      <div className="b">
-                        <span><b>{e.user_name || 'Sistem'}</b> {EVENT_LABEL[e.kind] || e.kind}{e.issue ? `: ${ISSUES[e.issue]?.label || e.issue}` : ''}</span>{' '}
-                        <small>{fmtDateTime(e.at)}</small>
-                        {e.text ? <div className="muted prose">{e.text}</div> : null}
-                      </div>
-                    </div>
-                  )
-                )}
-                {!events.length ? <div className="empty">{t.imported ? 'Ticket ini diimpor dari tracker lama, belum ada aktivitas.' : 'Belum ada aktivitas.'}</div> : null}
+                  </div>
+                ))}
+                {!activity.length ? <div className="empty">{t.imported ? 'Ticket ini diimpor dari tracker lama, belum ada aktivitas.' : 'Belum ada aktivitas.'}</div> : null}
               </div>
             </section>
           </div>
 
+          <div className="stack tside" style={{ gap: 16 }}>
           <aside className="panel">
             <h3>Detail</h3>
             <dl className="kv">
@@ -446,6 +436,8 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               <dt>Dibuat</dt><dd>{fmtDateTime(t.created_at)}</dd>
             </dl>
           </aside>
+          <TicketChat ticketId={t.id} meId={u.id} canSend={u.role !== 'viewer'} initial={chat as ChatMsg[]} />
+          </div>
         </div>
       </div>
     </>
