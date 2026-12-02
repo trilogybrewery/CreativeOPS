@@ -180,7 +180,7 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
     );
   }
   if (t.stage === 6) {
-    if (!isAD) return wait(`QC dari AD (maksimal ${SLA.qcWorkHours} jam kerja)`);
+    if (!T.canQC(u)) return wait(`QC dari AD + CD (maksimal ${SLA.qcWorkHours} jam kerja)`);
     return (
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <form action={A.qcPassAction}><Id t={t} /><button className="btn pri">Lolos QC → Final Approval</button></form>
@@ -436,7 +436,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               <dt>Dibuat</dt><dd>{fmtDateTime(t.created_at)}</dd>
             </dl>
           </aside>
-          <TicketChat ticketId={t.id} meId={u.id} canSend={u.role !== 'viewer'} initial={chat as ChatMsg[]} />
+          <TicketChat ticketId={t.id} meId={u.id} canSend={T.canChat(u, t)} lockedNote={u.role === 'viewer' ? 'BOD bisa ikut chat saat ticket di tahap Request, Alignment, QC & Revision, atau Final Approval.' : undefined} initial={chat as ChatMsg[]} />
           </div>
         </div>
       </div>

@@ -18,6 +18,9 @@ export const STAGES = [
 // Warna status per tahap (dipakai di header kolom Board dan label tahap).
 export const STAGE_COLORS = ['#6b7280', '#8b5cf6', '#3b82f6', '#0ea5e9', '#f59e0b', '#ec4899', '#14b8a6', '#22c55e'];
 
+// Tahap tempat Viewer (BOD) boleh ikut chat: Request, Alignment, QC & Revision, Final Approval.
+export const VIEWER_CHAT_STAGES = [1, 2, 6, 7];
+
 // Siapa pemegang tiap tahap (yang punya tombol untuk meneruskan ticket).
 export const STAGE_OWNER_LABEL = [
   'CD, Brand, Sales, Digital',
@@ -25,7 +28,7 @@ export const STAGE_OWNER_LABEL = [
   'CD + AD',
   'AD',
   'PIC',
-  'AD',
+  'AD + CD',
   'CD + Brand',
   'Brand',
 ];

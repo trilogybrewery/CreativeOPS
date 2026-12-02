@@ -161,12 +161,12 @@ export async function publishAction(fd: FormData) {
   await onTicket(fd, (u, t) => T.publish(u, t, Number(fd.get('actual')) || 0));
 }
 /** Chat di ticket: dikirim tanpa reload halaman. */
-export async function sendChatAction(id: number, text: string): Promise<{ error?: string; id?: number }> {
+export async function sendChatAction(id: number, text: string, replyTo: number | null = null): Promise<{ error?: string; id?: number }> {
   const u = await requireUser();
   const t = T.getTicket(Number(id));
   if (!t || !T.canView(u, t)) return { error: 'Ticket tidak ditemukan.' };
   try {
-    return { id: T.addComment(u, t, String(text ?? '')) };
+    return { id: T.addComment(u, t, String(text ?? ''), replyTo ? Number(replyTo) : null) };
   } catch (e) {
     if (e instanceof T.Refused) return { error: e.message };
     throw e;

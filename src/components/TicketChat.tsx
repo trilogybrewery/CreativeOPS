@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { sendChatAction } from '@/app/actions';
 
-export type ChatMsg = { id: number; user_id: number | null; text: string; at: string; user_name: string | null; user_role?: string | null };
+export type ChatMsg = {
+  id: number; user_id: number | null; text: string; at: string; user_name: string | null; user_role?: string | null;
+  reply_to?: number | null; reply_text?: string | null; reply_name?: string | null;
+};
 
 const POLL_MS = 4000;
 const AV = ['#4f46e5', '#0ea5e9', '#16a34a', '#d97706', '#db2777', '#7c3aed', '#0d9488', '#dc2626'];
@@ -27,13 +30,15 @@ const dayKey = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { time
 /*
  * Chat di halaman ticket. Pesan baru diambil berkala dari /api/tickets/[id]/chat
  * (hanya saat tab sedang dibuka), dan dikirim lewat server action tanpa reload.
- * Enter = kirim, Shift+Enter = baris baru.
+ * Enter = kirim, Shift+Enter = baris baru. Tombol Balas di tiap pesan untuk reply; Esc membatalkan.
  */
-export default function TicketChat({ ticketId, meId, canSend, initial }: { ticketId: number; meId: number; canSend: boolean; initial: ChatMsg[] }) {
+export default function TicketChat({ ticketId, meId, canSend, lockedNote, initial }: { ticketId: number; meId: number; canSend: boolean; lockedNote?: string; initial: ChatMsg[] }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>(initial);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [replyTo, setReplyTo] = useState<ChatMsg | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const lastId = useRef(initial.length ? initial[initial.length - 1].id : 0);
@@ -86,19 +91,38 @@ export default function TicketChat({ ticketId, meId, canSend, initial }: { ticke
     if (!body || sending) return;
     setSending(true);
     setError('');
-    const temp: ChatMsg = { id: -Date.now(), user_id: meId, text: body, at: new Date().toISOString(), user_name: 'Kamu' };
+    const rt = replyTo;
+    const temp: ChatMsg = {
+      id: -Date.now(), user_id: meId, text: body, at: new Date().toISOString(), user_name: 'Kamu',
+      reply_to: rt?.id ?? null, reply_text: rt?.text ?? null, reply_name: rt?.user_name ?? null,
+    };
     stick.current = true;
     setMsgs((cur) => [...cur, temp]);
     setText('');
-    const r = await sendChatAction(ticketId, body).catch(() => ({ error: 'Gagal mengirim. Cek koneksi lalu coba lagi.' }) as { error?: string });
+    setReplyTo(null);
+    const r = await sendChatAction(ticketId, body, rt?.id ?? null).catch(() => ({ error: 'Gagal mengirim. Cek koneksi lalu coba lagi.' }) as { error?: string });
     if (r.error) {
       setMsgs((cur) => cur.filter((m) => m.id !== temp.id));
       setText(body);
+      setReplyTo(rt);
       setError(r.error);
     } else {
       await poll();
     }
     setSending(false);
+  }
+
+  function startReply(m: ChatMsg) {
+    setReplyTo(m);
+    inputRef.current?.focus();
+  }
+  function jumpTo(id: number) {
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-mid="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
   }
 
   let prevDay = '';
@@ -121,29 +145,49 @@ export default function TicketChat({ ticketId, meId, canSend, initial }: { ticke
           return (
             <div key={m.id}>
               {showDay ? <div className="chat-day">{fmtDay(m.at)}</div> : null}
-              <div className={`chat-row${mine ? ' me' : ''}${grouped ? ' grouped' : ''}`}>
+              <div className={`chat-row${mine ? ' mine' : ''}${grouped ? ' grouped' : ''}`}>
                 {!mine ? (
                   grouped ? <span className="chat-av-space" /> : <span className="avatar" style={{ background: color(name) }} title={name}>{initials(name)}</span>
                 ) : null}
-                <div className={`chat-b${m.id < 0 ? ' sending' : ''}`}>
+                <div className={`chat-b${m.id < 0 ? ' sending' : ''}`} data-mid={m.id}>
                   {!mine && !grouped ? <b className="chat-n">{name}</b> : null}
+                  {m.reply_to ? (
+                    <button type="button" className="chat-q" onClick={() => jumpTo(m.reply_to!)} title="Lihat pesan yang dibalas">
+                      <b>{m.reply_name || 'Pesan'}</b>
+                      <span>{m.reply_text ?? 'Pesan tidak tersedia'}</span>
+                    </button>
+                  ) : null}
                   <div className="chat-t">{m.text}</div>
                   <small className="chat-time">{m.id < 0 ? 'mengirim…' : fmtTime(m.at)}</small>
                 </div>
+                {canSend && m.id > 0 ? (
+                  <button type="button" className="chat-reply" onClick={() => startReply(m)} aria-label={`Balas pesan ${name}`} title="Balas">↩</button>
+                ) : null}
               </div>
             </div>
           );
         })}
       </div>
       {error ? <div className="alert crit">{error}</div> : null}
+      {canSend && replyTo ? (
+        <div className="chat-replybar">
+          <div className="chat-q static">
+            <b>Membalas {replyTo.user_id === meId ? 'pesanmu' : replyTo.user_name || 'pesan'}</b>
+            <span>{replyTo.text}</span>
+          </div>
+          <button type="button" className="btn sm" onClick={() => setReplyTo(null)} aria-label="Batal membalas">✕</button>
+        </div>
+      ) : null}
       {canSend ? (
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <textarea
+            ref={inputRef}
             className="field"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+              if (e.key === 'Escape' && replyTo) { e.preventDefault(); setReplyTo(null); }
             }}
             placeholder="Tulis pesan…"
             title="Enter untuk kirim, Shift+Enter untuk baris baru"
@@ -154,7 +198,7 @@ export default function TicketChat({ ticketId, meId, canSend, initial }: { ticke
           <button className="btn pri" disabled={sending || !text.trim()}>Kirim</button>
         </form>
       ) : (
-        <p className="small muted">Viewer hanya bisa membaca chat.</p>
+        <p className="small muted">{lockedNote || 'Kamu hanya bisa membaca chat ini.'}</p>
       )}
     </section>
   );

@@ -1,5 +1,5 @@
 import { db, Row } from './db';
-import { ISSUES, SLA, STAGES, STAGE_OWNER_LABEL } from './config';
+import { ISSUES, SLA, STAGES, STAGE_OWNER_LABEL, VIEWER_CHAT_STAGES } from './config';
 import { addWorkHours, standardDue, requestCutoff, mondayOf, nextMonday, ymd, parseYmd, fmtDateTime, fmtDate } from './time';
 import { notify } from './notify';
 import type { User } from './auth';
@@ -42,6 +42,14 @@ export function holdsStage(u: User, t: Ticket, stage = t.stage) {
   if (stage === 3) return u.role === 'ad';
   return false;
 }
+/** Tahap 6 QC & Revision dipegang AD + CD. */
+export const canQC = (u: User) => u.role === 'ad' || u.role === 'cd' || u.role === 'admin';
+/** Boleh mengirim chat: semua kecuali Viewer; Viewer (BOD) hanya di tahap 1, 2, 6, 7. */
+export function canChat(u: User, t: Ticket) {
+  if (!canView(u, t)) return false;
+  if (u.role !== 'viewer') return true;
+  return !t.done && VIEWER_CHAT_STAGES.includes(t.stage);
+}
 export const canCreate = (u: User) => u.role === 'requester' || u.role === 'cd' || u.role === 'admin';
 
 export function visibility(u: User): { where: string; params: any[] } {
@@ -77,7 +85,8 @@ export function ownersOf(t: Ticket, stage: number): number[] {
   if (stage === 1) return [...cdIds(), ...requesterIds(t)];
   if (stage === 2) return [...cdIds(), ...brandIds()];
   if (stage === 3) return [...cdIds(), ...adIds()];
-  if (stage === 4 || stage === 6) return adIds();
+  if (stage === 4) return adIds();
+  if (stage === 6) return [...adIds(), ...cdIds()];
   if (stage === 5) return t.pic_id ? [t.pic_id] : adIds();
   if (stage === 7) return [...cdIds(), ...brandIds()];
   return brandIds();
@@ -278,10 +287,10 @@ export function submitToQC(u: User, t: Ticket) {
   const n = db().prepare("SELECT COUNT(*) AS n FROM files WHERE ticket_id = ? AND category = 'preview' AND round = ?").get(t.id, round) as Row;
   need(n.n > 0, round > 1 ? 'Upload dulu hasil revisinya sebelum submit ke QC.' : 'Upload dulu preview hasilnya sebelum submit ke QC.');
   enterStage(t, 6, u);
-  notify(adIds(), `Nunggu QC (maksimal ${SLA.qcWorkHours} jam kerja): ${label(t)}`, t.id);
+  notify([...adIds(), ...cdIds()].filter((id) => id !== u.id), `Nunggu QC (maksimal ${SLA.qcWorkHours} jam kerja): ${label(t)}`, t.id);
 }
 export function qcPass(u: User, t: Ticket) {
-  need(u.role === 'ad' || u.role === 'admin', 'QC teritori AD.');
+  need(canQC(u), 'QC dipegang AD + CD.');
   need(t.stage === 6, 'Ticket tidak berada di QC.');
   db().prepare('UPDATE tickets SET approve_cd_at = NULL, approve_brand_at = NULL, approve_brand_by = NULL WHERE id = ?').run(t.id);
   enterStage(t, 7, u);
@@ -290,7 +299,7 @@ export function qcPass(u: User, t: Ticket) {
 export function revise(u: User, t: Ticket, issue: string, note: string) {
   const def = ISSUES[issue];
   need(def, 'Pilih jenis revisi.');
-  const okQC = t.stage === 6 && (u.role === 'ad' || u.role === 'admin');
+  const okQC = t.stage === 6 && canQC(u);
   const okFA = t.stage === 7 && (u.role === 'cd' || u.role === 'admin' || isBrand(u));
   need(okQC || okFA, 'Kamu tidak bisa meminta revisi di tahap ini.');
   db().prepare('UPDATE tickets SET rev_count = rev_count + 1, approve_cd_at = NULL, approve_brand_at = NULL, approve_brand_by = NULL WHERE id = ?').run(t.id);
@@ -353,15 +362,19 @@ export const CHAT_MAX = 4000;
  * Supaya tidak banjir notifikasi, orang yang masih punya notifikasi chat belum dibaca
  * untuk ticket ini tidak dikirimi lagi sampai dia membuka ticket-nya.
  */
-export function addComment(u: User, t: Ticket, text: string): number {
-  need(u.role !== 'viewer', 'Viewer hanya bisa melihat.');
+export function addComment(u: User, t: Ticket, text: string, replyTo: number | null = null): number {
   need(canView(u, t), 'Tidak ada akses.');
+  need(canChat(u, t), 'BOD hanya bisa ikut chat di tahap Request, Alignment, QC & Revision, dan Final Approval.');
   const msg = text.trim();
   need(msg, 'Pesan kosong.');
   need(msg.length <= CHAT_MAX, `Pesan maksimal ${CHAT_MAX} karakter.`);
+  if (replyTo) {
+    const parent = db().prepare("SELECT id FROM events WHERE id = ? AND ticket_id = ? AND kind = 'comment'").get(replyTo, t.id);
+    need(parent, 'Pesan yang dibalas tidak ditemukan.');
+  }
   const r = db()
-    .prepare("INSERT INTO events(ticket_id, user_id, kind, issue, text, at) VALUES (?, ?, 'comment', '', ?, ?)")
-    .run(t.id, u.id, msg, new Date().toISOString());
+    .prepare("INSERT INTO events(ticket_id, user_id, kind, issue, text, at, reply_to) VALUES (?, ?, 'comment', '', ?, ?, ?)")
+    .run(t.id, u.id, msg, new Date().toISOString(), replyTo || null);
   const who = new Set<number>([...ownersOf(t, t.stage), ...requesterIds(t)]);
   if (t.pic_id) who.add(t.pic_id);
   for (const x of db().prepare("SELECT DISTINCT user_id FROM events WHERE ticket_id = ? AND kind = 'comment' AND user_id IS NOT NULL").all(t.id) as Row[]) who.add(x.user_id);
@@ -369,6 +382,12 @@ export function addComment(u: User, t: Ticket, text: string): number {
   const pending = new Set(
     (db().prepare("SELECT DISTINCT user_id FROM notifications WHERE ticket_id = ? AND read_at IS NULL AND dedupe LIKE 'chat:%'").all(t.id) as Row[]).map((x) => x.user_id)
   );
+  // Yang dibalas selalu diberi tahu.
+  const replied = replyTo ? (db().prepare('SELECT user_id FROM events WHERE id = ?').get(replyTo) as Row | undefined)?.user_id : null;
+  if (replied && replied !== u.id) {
+    pending.delete(replied);
+    who.add(replied);
+  }
   const fresh = [...who].filter((id) => !pending.has(id));
   if (fresh.length) notify(fresh, `${u.name} di chat ${label(t)}: ${msg.slice(0, 120)}`, t.id, `chat:${t.id}:${r.lastInsertRowid}`);
   return Number(r.lastInsertRowid);
@@ -376,8 +395,11 @@ export function addComment(u: User, t: Ticket, text: string): number {
 export function chatMessages(ticketId: number, afterId = 0): Row[] {
   return db()
     .prepare(
-      `SELECT e.id, e.user_id, e.text, e.at, u.name AS user_name, u.role AS user_role
+      `SELECT e.id, e.user_id, e.text, e.at, u.name AS user_name, u.role AS user_role,
+         e.reply_to, p.text AS reply_text, pu.name AS reply_name
        FROM events e LEFT JOIN users u ON u.id = e.user_id
+       LEFT JOIN events p ON p.id = e.reply_to
+       LEFT JOIN users pu ON pu.id = p.user_id
        WHERE e.ticket_id = ? AND e.kind = 'comment' AND e.id > ? ORDER BY e.id`
     )
     .all(ticketId, afterId) as Row[];

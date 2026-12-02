@@ -158,6 +158,9 @@ export function db(): Database.Database {
   d.pragma('journal_mode = WAL');
   d.pragma('foreign_keys = ON');
   d.exec(SCHEMA);
+  // Kolom tambahan untuk database lama.
+  const cols = (d.prepare('PRAGMA table_info(events)').all() as Row[]).map((c) => c.name);
+  if (!cols.includes('reply_to')) d.exec('ALTER TABLE events ADD COLUMN reply_to INTEGER');
   const n = d.prepare('SELECT COUNT(*) AS n FROM users').get() as Row;
   if (!n.n) d.transaction(() => seed(d))();
   closeAllOnce(d);

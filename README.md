@@ -12,7 +12,7 @@ Aplikasi web untuk workflow tim creative: ticket, board 8 tahap, upload file, SL
 | Mengembalikan ke requester | Dari tahap 1–3, oleh pemegang tahap itu selain requester. Permintaan urgent tetap diputuskan CD. |
 | Tahap 4 (Production Setup) | Teritori AD. AD memilih PIC, production type, dan jumlah. |
 | Tahap 5 (Production) | PIC hanya melihat ticket miliknya. Upload preview, lalu submit ke QC. |
-| Tahap 6 (QC & Revision) | AD memutuskan lolos atau revisi. Empat jenis revisi: Brand issue, Creative issue, Brand alignment issue, Technical issue. |
+| Tahap 6 (QC & Revision) | Dipegang AD + CD. Salah satunya memutuskan lolos atau revisi. Empat jenis revisi: Brand issue, Creative issue, Brand alignment issue, Technical issue. |
 | Tahap 7 (Final Approval) | CD dan Brand dua-duanya harus approve, urutan bebas. Ticket lanjut otomatis setelah file FA di-upload. |
 | Tahap 8 (Output & Publish) | Brand mengisi jadwal publish dan menandai selesai. |
 | Yang boleh bikin ticket | Requester Brand, Sales, Digital Marketing, dan CD. |
@@ -22,7 +22,7 @@ Aplikasi web untuk workflow tim creative: ticket, board 8 tahap, upload file, SL
 | Ideal jam | 8 jam × 90% per orang per hari kerja. |
 | Dashboard dan report | Hanya untuk Admin, CD, AD, dan Viewer. |
 | Drag & drop di Board | Kartu bisa diseret ke tahap berikutnya atau ke lajur PIC. Aturannya sama dengan tombol di halaman ticket: tahap tidak bisa dilompati, dan tiap tahap hanya bisa dipindah pemegangnya. Mengembalikan ke requester, revisi, dan approval tetap lewat halaman ticket karena butuh isian. |
-| Chat di ticket | Tiap ticket punya chat sendiri. Pesan baru muncul otomatis tanpa reload (dicek tiap 4 detik). Notifikasi dikirim ke pemegang tahap, requester, PIC, dan siapa pun yang pernah ikut chat, maksimal satu notifikasi belum dibaca per ticket supaya tidak banjir. Viewer hanya bisa membaca. |
+| Chat di ticket | Tiap ticket punya chat sendiri. Pesan baru muncul otomatis tanpa reload (dicek tiap 4 detik). Notifikasi dikirim ke pemegang tahap, requester, PIC, dan siapa pun yang pernah ikut chat, maksimal satu notifikasi belum dibaca per ticket supaya tidak banjir. Pesan bisa dibalas (reply) dengan kutipan pesan aslinya. BOD (Viewer) bisa ikut chat saat ticket di tahap Request, Alignment, QC & Revision, dan Final Approval; di tahap lain hanya membaca. |
 | Histori | 257 ticket dari TRACKER_CREATIVE_2026 diimpor otomatis saat pertama kali jalan. |
 
 Semua angka aturan di atas ada di `src/lib/config.ts`. Ubah di sana, lalu build ulang.

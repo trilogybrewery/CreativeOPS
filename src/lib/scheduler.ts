@@ -50,9 +50,9 @@ function tick() {
     }
     const count = (sql: string) => (d.prepare(`SELECT COUNT(*) AS n FROM tickets WHERE done = 0 AND ${sql}`).get() as Row).n;
     const cd = count('stage <= 3 AND returned = 0');
-    if (cd) notify(cdIds(), `${cd} ticket nunggu kamu di Request, Alignment, dan Creative Brief.`, null, `digest:${day}`);
-    const setup = count('stage = 4');
     const qc = count('stage = 6');
+    if (cd || qc) notify(cdIds(), `${cd} ticket nunggu kamu di Request, Alignment, dan Creative Brief, ${qc} nunggu QC.`, null, `digest:${day}`);
+    const setup = count('stage = 4');
     if (setup || qc) notify(adIds(), `${setup} ticket nunggu Production Setup, ${qc} nunggu QC.`, null, `digest:${day}`);
     const fa = count('stage = 7 AND approve_brand_at IS NULL');
     const pub = count('stage = 8');
