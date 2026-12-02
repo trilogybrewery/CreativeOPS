@@ -265,9 +265,9 @@ export async function resetPasswordAction(fd: FormData) {
 export async function saveTypeAction(fd: FormData) {
   await requireAdmin();
   const name = str(fd, 'name');
-  // Durasi diisi dalam menit di halaman Admin, disimpan dalam jam.
+  // Durasi dan revisi diisi dalam menit di halaman Admin, disimpan dalam jam.
   const base = Number(fd.get('base_min')) / 60;
-  const rev = Number(fd.get('rev'));
+  const rev = Number(fd.get('rev_min')) / 60;
   if (!name || !(base > 0) || !(rev >= 0)) redirect('/admin?e=invalid');
   db()
     .prepare(`INSERT INTO production_types(name, track, base_hours, rev_hours, sort) VALUES (?,?,?,?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM production_types))

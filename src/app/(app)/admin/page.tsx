@@ -87,10 +87,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </tr></tbody></table></div>
         </section>
         <section className="panel">
-          <div className="panel-h"><h3>Production type</h3><span className="small muted">Total (menit) = durasi + revisi untuk 1 round revisi. Dipakai untuk estimasi, workload, dan SLA produksi.</span></div>
+          <div className="panel-h"><h3>Production type</h3><span className="small muted">Total = durasi + revisi untuk 1 round revisi, dibulatkan ke jam terdekat. Dipakai untuk estimasi, workload, dan SLA produksi.</span></div>
           <div className="tw">
             <table className="mid">
-              <thead><tr><th>Production type</th><th>Track</th><th className="r">Durasi (menit)</th><th className="r">Durasi (jam)</th><th className="r">Revisi (jam / round)</th><th className="r">Total (menit)</th><th></th></tr></thead>
+              <thead><tr><th>Production type</th><th>Track</th><th className="r">Durasi (menit)</th><th className="r">Durasi (jam)</th><th className="r">Revisi (menit / round)</th><th className="r">Total (jam)</th><th></th></tr></thead>
               <tbody>
                 {types.map((x, i) => (
                   <tr key={x.name}>
@@ -98,8 +98,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <td><select form={`t${i}`} className="field" name="track" defaultValue={x.track} aria-label="Track"><option>Production</option><option>Craft</option></select></td>
                     <td className="r"><input form={`t${i}`} className="field num" style={{ width: 90 }} name="base_min" type="number" step="1" min="1" defaultValue={Math.round(x.base_hours * 60)} aria-label="Durasi (menit)" /></td>
                     <td className="r num">{hrs(x.base_hours)}</td>
-                    <td className="r"><input form={`t${i}`} className="field num" style={{ width: 90 }} name="rev" type="number" step="0.1" min="0" defaultValue={Math.round(x.rev_hours * 100) / 100} aria-label="Revisi (jam per round)" /></td>
-                    <td className="r num"><b>{Math.round((x.base_hours + x.rev_hours) * 60).toLocaleString('id-ID')}</b></td>
+                    <td className="r"><input form={`t${i}`} className="field num" style={{ width: 90 }} name="rev_min" type="number" step="1" min="0" defaultValue={Math.round(x.rev_hours * 60)} aria-label="Revisi (menit per round)" /></td>
+                    <td className="r num" title={`${Math.round((x.base_hours + x.rev_hours) * 60)} menit`}><b>{Math.round(x.base_hours + x.rev_hours)}</b></td>
                     <td><form id={`t${i}`} action={saveTypeAction}><input type="hidden" name="name" value={x.name} /><button className="btn sm">Simpan</button></form></td>
                   </tr>
                 ))}
@@ -111,7 +111,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <input className="field" style={{ width: 220 }} name="name" placeholder="Nama, mis. Motion Easy" required aria-label="Nama type" />
             <select className="field" style={{ width: 'auto' }} name="track" aria-label="Track"><option>Production</option><option>Craft</option></select>
             <input className="field num" style={{ width: 150 }} name="base_min" type="number" step="1" min="1" placeholder="durasi (menit)" required aria-label="Durasi (menit)" />
-            <input className="field num" style={{ width: 170 }} name="rev" type="number" step="0.1" min="0" placeholder="revisi (jam / round)" required aria-label="Revisi (jam per round)" />
+            <input className="field num" style={{ width: 170 }} name="rev_min" type="number" step="1" min="0" placeholder="revisi (menit / round)" required aria-label="Revisi (menit per round)" />
             <button className="btn pri sm">Tambah</button>
           </form>
         </section>
