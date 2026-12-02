@@ -6,6 +6,8 @@ import { DIVISIONS, ROLES } from '@/lib/config';
 import { projectNames } from '@/lib/tickets';
 import { Topbar } from '@/components/ui';
 
+const hrs = (h: number) => (Math.round(h * 10) / 10).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 export const metadata = { title: 'Admin' };
 
 const ERR: Record<string, string> = {
@@ -85,17 +87,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </tr></tbody></table></div>
         </section>
         <section className="panel">
-          <div className="panel-h"><h3>Production type</h3><span className="small muted">Durasi dalam jam. Dipakai untuk estimasi, workload, dan SLA produksi.</span></div>
+          <div className="panel-h"><h3>Production type</h3><span className="small muted">Total jam = durasi + revisi untuk 1 round revisi. Dipakai untuk estimasi, workload, dan SLA produksi.</span></div>
           <div className="tw">
-            <table>
-              <thead><tr><th>Nama</th><th>Track</th><th>Durasi per unit (jam)</th><th>Revisi per round (jam)</th><th></th></tr></thead>
+            <table className="mid">
+              <thead><tr><th>Production type</th><th>Track</th><th className="r">Durasi (menit)</th><th className="r">Durasi (jam)</th><th className="r">Revisi (jam / round)</th><th className="r">Total jam</th><th></th></tr></thead>
               <tbody>
                 {types.map((x, i) => (
                   <tr key={x.name}>
                     <td><b>{x.name}</b></td>
                     <td><select form={`t${i}`} className="field" name="track" defaultValue={x.track} aria-label="Track"><option>Production</option><option>Craft</option></select></td>
-                    <td><input form={`t${i}`} className="field num" name="base" type="number" step="0.01" min="0.01" defaultValue={Math.round(x.base_hours * 100) / 100} aria-label="Durasi" /></td>
-                    <td><input form={`t${i}`} className="field num" name="rev" type="number" step="0.01" min="0" defaultValue={x.rev_hours} aria-label="Revisi" /></td>
+                    <td className="r"><input form={`t${i}`} className="field num" style={{ width: 90 }} name="base_min" type="number" step="1" min="1" defaultValue={Math.round(x.base_hours * 60)} aria-label="Durasi (menit)" /></td>
+                    <td className="r num">{hrs(x.base_hours)}</td>
+                    <td className="r"><input form={`t${i}`} className="field num" style={{ width: 90 }} name="rev" type="number" step="0.1" min="0" defaultValue={Math.round(x.rev_hours * 100) / 100} aria-label="Revisi (jam per round)" /></td>
+                    <td className="r num"><b>{hrs(x.base_hours + x.rev_hours)}</b></td>
                     <td><form id={`t${i}`} action={saveTypeAction}><input type="hidden" name="name" value={x.name} /><button className="btn sm">Simpan</button></form></td>
                   </tr>
                 ))}
@@ -106,8 +110,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <form action={saveTypeAction} className="row">
             <input className="field" style={{ width: 220 }} name="name" placeholder="Nama, mis. Motion Easy" required aria-label="Nama type" />
             <select className="field" style={{ width: 'auto' }} name="track" aria-label="Track"><option>Production</option><option>Craft</option></select>
-            <input className="field num" style={{ width: 150 }} name="base" type="number" step="0.01" min="0.01" placeholder="jam per unit" required aria-label="Jam per unit" />
-            <input className="field num" style={{ width: 170 }} name="rev" type="number" step="0.01" min="0" placeholder="jam revisi per round" required aria-label="Jam revisi" />
+            <input className="field num" style={{ width: 150 }} name="base_min" type="number" step="1" min="1" placeholder="durasi (menit)" required aria-label="Durasi (menit)" />
+            <input className="field num" style={{ width: 170 }} name="rev" type="number" step="0.1" min="0" placeholder="revisi (jam / round)" required aria-label="Revisi (jam per round)" />
             <button className="btn pri sm">Tambah</button>
           </form>
         </section>

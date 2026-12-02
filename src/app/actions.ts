@@ -265,7 +265,8 @@ export async function resetPasswordAction(fd: FormData) {
 export async function saveTypeAction(fd: FormData) {
   await requireAdmin();
   const name = str(fd, 'name');
-  const base = Number(fd.get('base'));
+  // Durasi diisi dalam menit di halaman Admin, disimpan dalam jam.
+  const base = Number(fd.get('base_min')) / 60;
   const rev = Number(fd.get('rev'));
   if (!name || !(base > 0) || !(rev >= 0)) redirect('/admin?e=invalid');
   db()

@@ -107,6 +107,7 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: var(--hover); }
 tr.now td { background: var(--accent-soft); }
 td.r, th.r { text-align: right; }
+table.mid td { vertical-align: middle; }
 .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; max-width: 46ch; }
 
 /* ---------- board ---------- */

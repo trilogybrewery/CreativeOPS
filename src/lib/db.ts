@@ -151,6 +151,24 @@ function closeAllOnce(d: Database.Database) {
   })();
 }
 
+/*
+ * Update durasi production type (2 Des 2026) ke tabel terbaru dari tim: durasi produksi
+ * dalam menit dan revisi per round. Diambil dari seed/tracker-2026.json, jalan sekali.
+ */
+function updateTypesOnce(d: Database.Database) {
+  const key = 'migr_types_20261202';
+  if (d.prepare('SELECT 1 FROM settings WHERE k = ?').get(key)) return;
+  const seedPath = path.join(/*turbopackIgnore: true*/ process.cwd(), 'seed', 'tracker-2026.json');
+  if (!fs.existsSync(seedPath)) return;
+  const types: Record<string, [string, number, number]> = JSON.parse(fs.readFileSync(seedPath, 'utf8')).types || {};
+  const up = d.prepare(`INSERT INTO production_types(name, track, base_hours, rev_hours, sort) VALUES (?,?,?,?,?)
+    ON CONFLICT(name) DO UPDATE SET track = excluded.track, base_hours = excluded.base_hours, rev_hours = excluded.rev_hours, sort = excluded.sort`);
+  d.transaction(() => {
+    Object.entries(types).forEach(([name, v], i) => up.run(name, v[0], v[1], v[2], i));
+    d.prepare('INSERT INTO settings(k, v) VALUES (?, ?)').run(key, String(Object.keys(types).length));
+  })();
+}
+
 export function db(): Database.Database {
   if (g.__coDb) return g.__coDb;
   fs.mkdirSync(FILES_DIR, { recursive: true });
@@ -164,6 +182,7 @@ export function db(): Database.Database {
   const n = d.prepare('SELECT COUNT(*) AS n FROM users').get() as Row;
   if (!n.n) d.transaction(() => seed(d))();
   closeAllOnce(d);
+  updateTypesOnce(d);
   g.__coDb = d;
   return d;
 }
