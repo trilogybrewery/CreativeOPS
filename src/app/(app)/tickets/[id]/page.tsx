@@ -7,6 +7,7 @@ import { all, get, run, Row } from '@/lib/db';
 import { ISSUES, PRIORITIES, RETURN_REASONS, SLA, STAGES, STAGE_COLORS, STAGE_OWNER_LABEL } from '@/lib/config';
 import * as T from '@/lib/tickets';
 import { CATEGORY_LABEL, fmtSize, kindOf } from '@/lib/files';
+import FilePreview from '@/components/FilePreview';
 import { daysLate, fmtDate, fmtDateTime, today } from '@/lib/time';
 import { Avatar, n1, Pill, StageTag, Topbar } from '@/components/ui';
 import Uploader from '@/components/Uploader';
@@ -229,7 +230,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
   const list = files.filter((f) => f.category === category);
   const can = T.canUpload(u, t, category);
   const hint: Record<string, string> = {
-    reference: 'Gambar, PDF, atau link (Canva, Instagram, Drive).',
+    reference: 'Gambar, video, PDF, atau link (Canva, Instagram, Drive). Klik file untuk melihat penuh.',
     preview: 'Hasil untuk di-QC: image, PDF, atau video.',
     fa: 'File final: image, PDF, video, file mentah design (PSD, AI), atau 3D.',
   };
@@ -247,14 +248,20 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
             return (
               <div key={f.id}>
                 <div className="file">
-                  <span className="th">
-                    {kind === 'image' ? <img src={src} alt="" loading="lazy" /> : kind === 'link' ? 'LINK' : kind === 'video' ? 'VIDEO' : kind === 'pdf' ? 'PDF' : (f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5)}
-                  </span>
+                  {kind === 'image' || kind === 'video' || kind === 'pdf' ? (
+                    <FilePreview src={src} name={f.name} kind={kind} className="th">
+                      {kind === 'image' ? <img src={src} alt="" loading="lazy" /> : kind === 'video' ? <><video src={`${src}#t=0.1`} preload="metadata" muted playsInline /><i className="pv-play">▶</i></> : 'PDF'}
+                    </FilePreview>
+                  ) : (
+                    <span className="th">{kind === 'link' ? 'LINK' : (f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5)}</span>
+                  )}
                   <div className="nm">
-                    {f.url ? (
+                    {kind === 'link' ? (
                       <a className="link" href={f.url} target="_blank" rel="noopener noreferrer">{f.url}</a>
+                    ) : kind === 'file' ? (
+                      <a className="link" href={`${src}?dl=1`}>{f.name}</a>
                     ) : (
-                      <a className="link" href={kind === 'file' ? `${src}?dl=1` : src} target="_blank" rel="noopener">{f.name}</a>
+                      <FilePreview src={src} name={f.name} kind={kind} className="link">{f.name}</FilePreview>
                     )}
                     <small>
                       {f.url ? 'Link' : fmtSize(f.size)}{category !== 'reference' ? ` · v${f.round}` : ''} · {f.user_name || '—'} · {fmtDateTime(f.at)}
@@ -269,14 +276,6 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
                     </form>
                   ) : null}
                 </div>
-                {category !== 'reference' && (kind === 'image' || kind === 'video') ? (
-                  <details className="more preview" style={{ margin: '6px 0 4px' }}>
-                    <summary className="small link">Lihat di sini</summary>
-                    <div style={{ marginTop: 6 }}>
-                      {kind === 'image' ? <img src={src} alt={f.name} loading="lazy" /> : <video src={src} controls preload="metadata" />}
-                    </div>
-                  </details>
-                ) : null}
               </div>
             );
           })}
@@ -290,7 +289,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
             ticketId={t.id}
             category={category}
             label={category === 'reference' ? '+ Upload referensi' : category === 'preview' ? '+ Upload preview' : '+ Upload file FA'}
-            accept={category === 'reference' ? 'image/*,application/pdf' : category === 'preview' ? 'image/*,video/*,application/pdf' : undefined}
+            accept={category === 'reference' ? 'image/*,video/*,application/pdf' : category === 'preview' ? 'image/*,video/*,application/pdf' : undefined}
             primary={category !== 'reference'}
           />
           <form action={A.addLinkAction} className="row">
