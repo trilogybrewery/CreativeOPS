@@ -8,8 +8,7 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
   "d1_databases": [
-    // Ganti database_id dengan ID dari dashboard Cloudflare (D1 > creative-ops).
-    { "binding": "DB", "database_name": "creative-ops", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "creative-ops", "database_id": "79819794-8562-48e4-86cf-cb9dd188c38d" }
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "creative-ops-files" }],
   // Reminder terjadwal (SLA, ringkasan pagi, report): tiap 5 menit.
