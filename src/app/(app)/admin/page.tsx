@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
-import { mergeProjectAction, resetPasswordAction, saveTypeAction, saveUserAction } from '../../actions';
+import { mergeProjectAction, resetPasswordAction, saveBreakdownAction, saveTypeAction, saveUserAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
 import { db, Row } from '@/lib/db';
-import { DIVISIONS, ROLES } from '@/lib/config';
+import { BREAKDOWN_CATEGORIES, DIVISIONS, ROLES } from '@/lib/config';
 import { projectNames } from '@/lib/tickets';
 import { Topbar } from '@/components/ui';
 
@@ -44,6 +44,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const users = db().prepare('SELECT * FROM users ORDER BY active DESC, id').all() as Row[];
   const types = db().prepare('SELECT * FROM production_types ORDER BY sort').all() as Row[];
+  const breakdown = db().prepare('SELECT * FROM production_breakdown ORDER BY category, sort, id').all() as Row[];
   const names = projectNames();
   return (
     <>
@@ -114,6 +115,61 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <input className="field num" style={{ width: 170 }} name="rev_min" type="number" step="1" min="0" placeholder="revisi (menit / round)" required aria-label="Revisi (menit per round)" />
             <button className="btn pri sm">Tambah</button>
           </form>
+        </section>
+        <section className="panel" id="rincian">
+          <div className="panel-h">
+            <h3>Rincian tahap produksi</h3>
+            <span className="small muted">Menit per tahap. Total Easy dan Hard otomatis menjadi durasi production type terkait di tabel atas.</span>
+          </div>
+          <div className="bd-grid">
+            {BREAKDOWN_CATEGORIES.map((c, ci) => {
+              const rows = breakdown.filter((r) => r.category === c.key);
+              const te = rows.reduce((s, r) => s + r.easy_min, 0);
+              const th = rows.reduce((s, r) => s + r.hard_min, 0);
+              return (
+                <div className="bd" key={c.key} id={`rincian-${c.key}`}>
+                  <h4>{String(ci + 1).padStart(2, '0')}. {c.title} <span className="muted">— {c.track} Track</span></h4>
+                  <div className="tw">
+                    <table className="mid">
+                      <thead><tr><th>Production stage</th><th className="r">Easy (mnt)</th><th className="r">Hard (mnt)</th><th></th></tr></thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={r.id}>
+                            <td><input form={`b${r.id}`} className="field" name="stage" defaultValue={r.stage} required aria-label="Nama tahap" /></td>
+                            <td className="r"><input form={`b${r.id}`} className="field num" style={{ width: 80 }} name="easy" type="number" min="0" step="1" defaultValue={r.easy_min} aria-label={`${r.stage} Easy (menit)`} /></td>
+                            <td className="r"><input form={`b${r.id}`} className="field num" style={{ width: 80 }} name="hard" type="number" min="0" step="1" defaultValue={r.hard_min} aria-label={`${r.stage} Hard (menit)`} /></td>
+                            <td className="r" style={{ whiteSpace: 'nowrap' }}>
+                              <form id={`b${r.id}`} action={saveBreakdownAction} style={{ display: 'inline' }}>
+                                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="category" value={c.key} />
+                                <button className="btn sm">Simpan</button>
+                              </form>{' '}
+                              <form action={saveBreakdownAction} style={{ display: 'inline' }}>
+                                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="category" value={c.key} /><input type="hidden" name="delete" value="1" />
+                                <button className="btn sm" title={`Hapus tahap ${r.stage}`} aria-label={`Hapus tahap ${r.stage}`}>Hapus</button>
+                              </form>
+                            </td>
+                          </tr>
+                        ))}
+                        <tr className="bd-total">
+                          <td><b>Total Production</b> <span className="small muted">({c.easy} / {c.hard})</span></td>
+                          <td className="r num"><b>{te.toLocaleString('id-ID')}</b></td>
+                          <td className="r num"><b>{th.toLocaleString('id-ID')}</b></td>
+                          <td></td>
+                        </tr>
+                        <tr>
+                          <td><input form={`bn-${c.key}`} className="field" name="stage" placeholder="Tambah tahap…" required aria-label={`Tahap baru ${c.title}`} /></td>
+                          <td className="r"><input form={`bn-${c.key}`} className="field num" style={{ width: 80 }} name="easy" type="number" min="0" step="1" placeholder="0" required aria-label="Easy (menit)" /></td>
+                          <td className="r"><input form={`bn-${c.key}`} className="field num" style={{ width: 80 }} name="hard" type="number" min="0" step="1" placeholder="0" required aria-label="Hard (menit)" /></td>
+                          <td className="r"><form id={`bn-${c.key}`} action={saveBreakdownAction}><input type="hidden" name="category" value={c.key} /><button className="btn pri sm">Tambah</button></form></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="small"><b>Output:</b> {c.output}</p>
+                </div>
+              );
+            })}
+          </div>
         </section>
         <section className="panel">
           <div className="panel-h"><h3>Gabungkan nama project</h3><span className="small muted">Karena nama project diketik bebas, ejaan yang dobel bisa disatukan di sini.</span></div>

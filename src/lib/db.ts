@@ -1,4 +1,4 @@
-import './config';
+import { BREAKDOWN_SEED } from './config';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,6 +55,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS notif_dedupe ON notifications(user_id, dedupe)
 CREATE INDEX IF NOT EXISTS notif_user ON notifications(user_id, read_at);
 CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL, data TEXT NOT NULL, at TEXT);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS production_breakdown(
+  id INTEGER PRIMARY KEY, category TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, stage TEXT NOT NULL,
+  easy_min REAL NOT NULL DEFAULT 0, hard_min REAL NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS notes(period TEXT NOT NULL, k TEXT NOT NULL, v TEXT, PRIMARY KEY(period, k));
 `;
 
@@ -179,6 +182,17 @@ function fixProductionShotEasyOnce(d: Database.Database) {
   })();
 }
 
+/* Rincian tahap produksi (3 Des 2026): isi awal dari BREAKDOWN_SEED, jalan sekali. */
+function seedBreakdownOnce(d: Database.Database) {
+  const key = 'migr_breakdown_20261203';
+  if (d.prepare('SELECT 1 FROM settings WHERE k = ?').get(key)) return;
+  const ins = d.prepare('INSERT INTO production_breakdown(category, sort, stage, easy_min, hard_min) VALUES (?,?,?,?,?)');
+  d.transaction(() => {
+    for (const [cat, rows] of Object.entries(BREAKDOWN_SEED)) rows.forEach((r, i) => ins.run(cat, i, r[0], r[1], r[2]));
+    d.prepare("INSERT INTO settings(k, v) VALUES (?, '1')").run(key);
+  })();
+}
+
 export function db(): Database.Database {
   if (g.__coDb) return g.__coDb;
   fs.mkdirSync(FILES_DIR, { recursive: true });
@@ -194,6 +208,7 @@ export function db(): Database.Database {
   closeAllOnce(d);
   updateTypesOnce(d);
   fixProductionShotEasyOnce(d);
+  seedBreakdownOnce(d);
   g.__coDb = d;
   return d;
 }

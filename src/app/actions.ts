@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { db, hashPassword, verifyPassword, Row } from '@/lib/db';
 import { createSession, destroySession, LOGIN_REQUIRED, loginBlocked, loginFailed, loginOk, requireUser, setActingUser, User } from '@/lib/auth';
 import * as T from '@/lib/tickets';
-import { DIVISIONS, ROLES } from '@/lib/config';
+import { BREAKDOWN_CATEGORIES, DIVISIONS, ROLES } from '@/lib/config';
 import { resolveStored } from '@/lib/files';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
@@ -275,6 +275,40 @@ export async function saveTypeAction(fd: FormData) {
     .run(name, str(fd, 'track') || 'Production', base, rev);
   revalidatePath('/', 'layout');
   redirect('/admin?ok=1');
+}
+/* ---------- rincian tahap produksi ---------- */
+/** Total menit Easy / Hard tiap kategori disalin ke durasi production type terkait. */
+function syncBreakdownTotals(category: string) {
+  const cat = BREAKDOWN_CATEGORIES.find((c) => c.key === category);
+  if (!cat) return;
+  const t = db().prepare('SELECT COALESCE(SUM(easy_min), 0) AS e, COALESCE(SUM(hard_min), 0) AS h FROM production_breakdown WHERE category = ?').get(category) as Row;
+  const up = db().prepare('UPDATE production_types SET base_hours = ? WHERE name = ?');
+  if (t.e > 0) up.run(t.e / 60, cat.easy);
+  if (t.h > 0) up.run(t.h / 60, cat.hard);
+}
+export async function saveBreakdownAction(fd: FormData) {
+  await requireAdmin();
+  const category = str(fd, 'category');
+  if (!BREAKDOWN_CATEGORIES.some((c) => c.key === category)) redirect('/admin?e=invalid');
+  const id = Number(fd.get('id')) || 0;
+  const stage = str(fd, 'stage');
+  const easy = Number(fd.get('easy'));
+  const hard = Number(fd.get('hard'));
+  if (str(fd, 'delete') === '1' && id) {
+    db().prepare('DELETE FROM production_breakdown WHERE id = ? AND category = ?').run(id, category);
+  } else {
+    if (!stage || !(easy >= 0) || !(hard >= 0)) redirect('/admin?e=invalid#rincian');
+    if (id) {
+      db().prepare('UPDATE production_breakdown SET stage = ?, easy_min = ?, hard_min = ? WHERE id = ? AND category = ?').run(stage, easy, hard, id, category);
+    } else {
+      db()
+        .prepare('INSERT INTO production_breakdown(category, sort, stage, easy_min, hard_min) VALUES (?, (SELECT COALESCE(MAX(sort), -1) + 1 FROM production_breakdown WHERE category = ?), ?, ?, ?)')
+        .run(category, category, stage, easy, hard);
+    }
+  }
+  syncBreakdownTotals(category);
+  revalidatePath('/', 'layout');
+  redirect(`/admin?ok=1#rincian-${category}`);
 }
 export async function mergeProjectAction(fd: FormData) {
   const u = await requireUser();

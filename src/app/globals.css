@@ -210,3 +210,12 @@ ul.plain li:last-child { border-bottom: 0; padding-bottom: 0; } ul.plain li > :f
 .chat-replybar { display: flex; gap: 8px; align-items: center; margin-bottom: -2px; }
 @keyframes chatflash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
 .chat-b.flash { animation: chatflash 1.4s ease-out; }
+
+/* ---------- admin: rincian tahap produksi ---------- */
+.bd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 16px; }
+.bd { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bd h4 { margin: 0; font-size: 14px; }
+.bd .field { min-width: 0; }
+.bd p { margin: 0; }
+tr.bd-total td { background: var(--side); }
+.bd td:first-child { min-width: 230px; } .bd td:first-child .field { width: 100%; }

@@ -83,3 +83,40 @@ export function loadStatus(ratio: number): { label: string; tone: 'info' | 'good
 }
 
 export const APP_NAME = 'Creative Ops';
+
+/*
+ * Rincian tahap produksi per kategori (menit, Easy / Hard). Total tiap kolom otomatis
+ * menjadi durasi production type yang terkait, misalnya total Easy Graphic Design = Grafis Easy.
+ * Data ini hanya nilai awal; setelah itu diedit dari halaman Admin.
+ */
+export const BREAKDOWN_CATEGORIES: { key: string; title: string; track: string; easy: string; hard: string; output: string }[] = [
+  { key: 'graphic', title: 'Graphic Design', track: 'Production', easy: 'Grafis Easy', hard: 'Grafis Hard', output: 'Draft desain siap diajukan ke AD.' },
+  { key: 'video', title: 'Video Editing', track: 'Craft', easy: 'Video Easy', hard: 'Video Hard', output: 'Draft video siap diajukan ke AD.' },
+  { key: '3d', title: '3D Production', track: 'Craft', easy: '3D Easy', hard: '3D Hard', output: 'Draft visual 3D siap review, belum final rendering.' },
+  { key: 'shot', title: 'Production Shot', track: 'Craft', easy: 'Production Shot Easy', hard: 'Production Shot Hard', output: 'Raw footage atau raw photos siap diserahkan.' },
+  { key: 'install', title: 'Installation', track: 'Production', easy: 'Installation Easy', hard: 'Installation Hard', output: 'Instalasi selesai dan siap diperiksa.' },
+];
+export const BREAKDOWN_SEED: Record<string, [string, number, number][]> = {
+  graphic: [
+    ['Brief understanding', 3, 5], ['Asset preparation', 2, 5], ['Visual exploration', 0, 10],
+    ['Layout & composition', 5, 10], ['Design execution', 15, 20], ['Design refinement', 5, 10],
+  ],
+  video: [
+    ['Brief understanding', 5, 10], ['Footage preparation', 10, 15], ['Footage selection', 20, 25], ['Story development', 0, 15],
+    ['Rough cut', 45, 45], ['Fine cut & pacing', 30, 45], ['Motion graphics & subtitle', 20, 40], ['Color grading', 10, 25],
+    ['Sound design & mixing', 10, 20],
+  ],
+  '3d': [
+    ['Brief understanding', 5, 10], ['Reference & asset preparation', 10, 20], ['3D modeling', 45, 120], ['Material & texturing', 40, 70],
+    ['Environment setup', 0, 60], ['Lighting & camera setup', 30, 50], ['Test rendering', 20, 30], ['Visual refinement', 30, 60],
+  ],
+  shot: [
+    ['Brief & shot list review', 15, 20], ['Equipment preparation', 20, 30], ['Property preparation', 15, 30], ['Set preparation', 20, 40],
+    ['Lighting & camera setup', 20, 40], ['Talent preparation', 0, 20], ['Test shoot', 10, 15], ['Shooting execution', 110, 180],
+    ['Equipment packing', 15, 20], ['Data transfer & backup', 15, 25],
+  ],
+  install: [
+    ['Technical briefing', 10, 20], ['Tools preparation', 15, 25], ['Material preparation', 20, 40], ['Site measurement & marking', 15, 30],
+    ['Structure assembly', 0, 90], ['Installation execution', 100, 170], ['Finishing & cleaning', 20, 45],
+  ],
+};
