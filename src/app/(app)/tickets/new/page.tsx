@@ -15,8 +15,8 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
   const now = new Date();
   const cutoff = requestCutoff(now);
   const late = now.getTime() > cutoff.getTime();
-  const types = Object.keys(typesMap());
-  const projects = projectNames();
+  const types = Object.keys(await typesMap());
+  const projects = await projectNames();
 
   return (
     <>

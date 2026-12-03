@@ -15,7 +15,7 @@ export default function NavLinks({ items, unread }: { items: Item[]; unread: num
     const id = setInterval(() => {
       fetch('/api/notifications')
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => j && setCount(j.unread))
+        .then((j: any) => j && setCount(j.unread))
         .catch(() => {});
     }, 45000);
     return () => clearInterval(id);

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { changePasswordAction, logoutAction } from '../actions';
 import { LOGIN_REQUIRED, requireUser } from '@/lib/auth';
-import { db, Row } from '@/lib/db';
+import { all, get, run, Row } from '@/lib/db';
 import { canCreate, seesReports } from '@/lib/tickets';
 import { APP_NAME, ROLES } from '@/lib/config';
 import NavLinks from '@/components/NavLinks';
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const unread = (db().prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(u.id) as Row).n;
+  const unread = (await get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', u.id) as Row).n;
   const items = [
     { href: '/board', label: 'Board', group: 'Kerja' },
     { href: '/tracker', label: 'Tracker', group: 'Kerja' },

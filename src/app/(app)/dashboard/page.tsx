@@ -13,8 +13,8 @@ export const metadata = { title: 'Dashboard' };
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const u = await requireUser();
   if (!seesReports(u)) redirect('/board');
-  const ym = pickMonth((await searchParams).m);
-  const d = dashboard(ym);
+  const ym = await pickMonth((await searchParams).m);
+  const d = await dashboard(ym);
 
   // Chart planned vs actual per minggu.
   const W = 560, H = 220, L = 34, B = 30, Tp = 10;
@@ -35,7 +35,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <Topbar title={`Dashboard ${fmtYm(ym)}`} desc="Dihitung langsung dari ticket. Angka berubah begitu status ticket berubah.">
-        <MonthSelect months={availableMonths().map((m) => ({ value: m, label: fmtYm(m) }))} value={ym} />
+        <MonthSelect months={(await availableMonths()).map((m) => ({ value: m, label: fmtYm(m) }))} value={ym} />
       </Topbar>
       <div className="content">
         <div className="tiles">

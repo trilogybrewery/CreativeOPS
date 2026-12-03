@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
-import { db, Row } from '@/lib/db';
+import { all, get, run, Row } from '@/lib/db';
 import { STAGES, STAGE_COLORS, STAGE_OWNER_LABEL } from '@/lib/config';
 import { hoursOf, listTickets, producers, seesAll, typesMap, Ticket } from '@/lib/tickets';
 import { daysLate, fmtDate, fmtDateTime, today } from '@/lib/time';
@@ -53,13 +53,13 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const u = await requireUser();
   const { q = '' } = await searchParams;
   const like = `%${q.trim()}%`;
-  const tickets = listTickets(u, q.trim() ? 'AND t.done = 0 AND (t.title LIKE ? OR t.brief LIKE ? OR t.project LIKE ?)' : 'AND t.done = 0', q.trim() ? [like, like, like] : []);
+  const tickets = await listTickets(u, q.trim() ? 'AND t.done = 0 AND (t.title LIKE ? OR t.brief LIKE ? OR t.project LIKE ?)' : 'AND t.done = 0', q.trim() ? [like, like, like] : []);
   tickets.sort((a, b) => ((a.stage_due || a.deadline || '9') < (b.stage_due || b.deadline || '9') ? -1 : 1));
   const nowIso = new Date().toISOString();
   const canDrag = u.role !== 'viewer';
-  const types = typesMap();
-  const lanes = seesAll(u) ? producers().filter((p) => p.active || tickets.some((t) => t.stage === 5 && t.pic_id === p.id)) : [];
-  const doneCount = (db().prepare('SELECT COUNT(*) AS n FROM tickets WHERE done = 1').get() as Row).n;
+  const types = await typesMap();
+  const lanes = seesAll(u) ? (await producers()).filter((p) => p.active || tickets.some((t) => t.stage === 5 && t.pic_id === p.id)) : [];
+  const doneCount = (await get('SELECT COUNT(*) AS n FROM tickets WHERE done = 1') as Row).n;
 
   return (
     <>

@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { FILES_DIR, Row } from './db';
+import { bucket, Row } from './db';
 
-// Nama folder per kategori, supaya enak dibuka langsung dari File Manager NAS.
+// Nama folder per kategori di bucket R2, supaya rapi kalau dibuka dari dashboard.
 export const CATEGORY_DIR: Record<string, string> = {
   reference: '1-referensi',
   preview: '2-preview',
@@ -25,40 +23,24 @@ function slug(s: string) {
   );
 }
 export function safeName(name: string) {
-  const base = path.basename(String(name || 'file')).replace(/[\u0000-\u001f<>:"/\\|?*]+/g, '_').trim();
+  const base = String(name || 'file').split(/[\\/]/).pop()!.replace(/[\u0000-\u001f<>:"/\\|?*]+/g, '_').trim();
   return (base || 'file').slice(0, 180);
 }
-
-/** Folder sebuah ticket: files/<tahun>/<id>-<judul>/. Dipakai ulang kalau sudah ada. */
-export function ticketDir(t: Row): string {
-  const year = String(t.created_at || new Date().toISOString()).slice(0, 4);
-  const yearDir = path.join(/*turbopackIgnore: true*/ FILES_DIR, year);
-  fs.mkdirSync(yearDir, { recursive: true });
-  const prefix = `${String(t.id).padStart(5, '0')}-`;
-  const existing = fs.readdirSync(yearDir).find((d) => d.startsWith(prefix));
-  const dir = path.join(/*turbopackIgnore: true*/ yearDir, existing || prefix + slug(t.title));
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
+function extOf(name: string) {
+  const i = name.lastIndexOf('.');
+  return i > 0 ? name.slice(i) : '';
 }
 
-/** Jalur file baru yang belum dipakai, relatif terhadap FILES_DIR. */
-export function newFilePath(t: Row, category: string, name: string): { abs: string; rel: string } {
-  const dir = path.join(/*turbopackIgnore: true*/ ticketDir(t), CATEGORY_DIR[category]);
-  fs.mkdirSync(dir, { recursive: true });
+/** Kunci R2 baru yang belum dipakai: <tahun>/<id>-<judul>/<kategori>/<nama file>. */
+export async function newFileKey(t: Row, category: string, name: string): Promise<{ key: string; name: string }> {
+  const year = String(t.created_at || new Date().toISOString()).slice(0, 4);
+  const dir = `${year}/${String(t.id).padStart(5, '0')}-${slug(t.title)}/${CATEGORY_DIR[category]}`;
   const clean = safeName(name);
-  const ext = path.extname(clean);
+  const ext = extOf(clean);
   const stem = clean.slice(0, clean.length - ext.length);
   let candidate = clean;
-  for (let i = 2; fs.existsSync(path.join(/*turbopackIgnore: true*/ dir, candidate)); i++) candidate = `${stem} (${i})${ext}`;
-  const abs = path.join(/*turbopackIgnore: true*/ dir, candidate);
-  return { abs, rel: path.relative(FILES_DIR, abs) };
-}
-
-/** Ubah jalur relatif dari database jadi jalur absolut, dan pastikan tetap di dalam FILES_DIR. */
-export function resolveStored(rel: string): string | null {
-  const abs = path.resolve(/*turbopackIgnore: true*/ FILES_DIR, rel);
-  if (!abs.startsWith(path.resolve(/*turbopackIgnore: true*/ FILES_DIR) + path.sep)) return null;
-  return abs;
+  for (let i = 2; await bucket().head(`${dir}/${candidate}`); i++) candidate = `${stem} (${i})${ext}`;
+  return { key: `${dir}/${candidate}`, name: candidate };
 }
 
 const MIME: Record<string, string> = {
@@ -67,7 +49,7 @@ const MIME: Record<string, string> = {
   pdf: 'application/pdf',
 };
 export function mimeOf(name: string) {
-  const ext = path.extname(name).slice(1).toLowerCase();
+  const ext = extOf(name).slice(1).toLowerCase();
   return MIME[ext] || 'application/octet-stream';
 }
 export function kindOf(name: string): 'image' | 'video' | 'pdf' | 'file' {
@@ -82,3 +64,5 @@ export function fmtSize(n: number) {
   if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
   return Math.max(1, Math.round(n / 1024)) + ' KB';
 }
+/** Batas ukuran upload. Cloudflare membatasi body request 100 MB, jadi tidak bisa lebih dari itu. */
+export const MAX_UPLOAD_MB = Math.min(Number(process.env.MAX_UPLOAD_MB) || 95, 95);

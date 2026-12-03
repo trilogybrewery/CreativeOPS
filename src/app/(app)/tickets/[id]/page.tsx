@@ -3,7 +3,7 @@ import TicketChat, { ChatMsg } from '@/components/TicketChat';
 import { notFound } from 'next/navigation';
 import * as A from '../../../actions';
 import { requireUser, User } from '@/lib/auth';
-import { db, Row } from '@/lib/db';
+import { all, get, run, Row } from '@/lib/db';
 import { ISSUES, PRIORITIES, RETURN_REASONS, SLA, STAGES, STAGE_COLORS, STAGE_OWNER_LABEL } from '@/lib/config';
 import * as T from '@/lib/tickets';
 import { CATEGORY_LABEL, fmtSize, kindOf } from '@/lib/files';
@@ -53,13 +53,13 @@ function ReviseForm({ t }: { t: Row }) {
     </details>
   );
 }
-function SetupForm({ t, go }: { t: Row; go: boolean }) {
-  const prod = T.producers().filter((p) => p.active);
-  const types = Object.keys(T.typesMap());
+async function SetupForm({ t, go }: { t: Row; go: boolean }) {
+  const prod = (await T.producers()).filter((p) => p.active);
+  const types = Object.keys(await T.typesMap());
   const load: Record<number, number> = {};
-  for (const r of db().prepare('SELECT pic_id, COUNT(*) AS n FROM tickets WHERE done = 0 AND stage = 5 GROUP BY pic_id').all() as Row[]) load[r.pic_id] = r.n;
+  for (const r of await all('SELECT pic_id, COUNT(*) AS n FROM tickets WHERE done = 0 AND stage = 5 GROUP BY pic_id') as Row[]) load[r.pic_id] = r.n;
   const exp: Record<number, number> = {};
-  if (t.type) for (const r of db().prepare('SELECT pic_id, COUNT(*) AS n FROM tickets WHERE type = ? GROUP BY pic_id').all(t.type) as Row[]) exp[r.pic_id] = r.n;
+  if (t.type) for (const r of await all('SELECT pic_id, COUNT(*) AS n FROM tickets WHERE type = ? GROUP BY pic_id', t.type) as Row[]) exp[r.pic_id] = r.n;
   return (
     <form action={A.setupAction} className="form">
       <Id t={t} />
@@ -314,19 +314,19 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const u = await requireUser();
   const { id } = await params;
   const sp = await searchParams;
-  const t = T.getTicket(Number(id));
+  const t = await T.getTicket(Number(id));
   if (!t || !T.canView(u, t)) notFound();
-  const files = T.ticketFiles(t.id);
-  const activity = T.ticketEvents(t.id).filter((e) => e.kind !== 'comment');
-  const chat = T.chatMessages(t.id);
-  T.markChatRead(u, t.id);
-  const types = T.typesMap();
+  const files = await T.ticketFiles(t.id);
+  const activity = (await T.ticketEvents(t.id)).filter((e) => e.kind !== 'comment');
+  const chat = await T.chatMessages(t.id);
+  await T.markChatRead(u, t.id);
+  const types = await T.typesMap();
   const staff = T.isStaff(u);
   const canEdit = !t.done && (staff || (u.role === 'requester' && t.stage <= 2));
   const nowIso = new Date().toISOString();
   const slaLate = !t.done && t.stage_due && t.stage_due < nowIso;
   const late = !t.done && t.deadline && t.deadline < today();
-  const projects = canEdit ? T.projectNames() : [];
+  const projects = canEdit ? await T.projectNames() : [];
 
   return (
     <>

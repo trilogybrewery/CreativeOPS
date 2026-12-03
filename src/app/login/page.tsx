@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { loginAction, switchUserAction } from '../actions';
 import { currentUser, LOGIN_REQUIRED } from '@/lib/auth';
 import { APP_NAME, ROLES } from '@/lib/config';
-import { db, Row } from '@/lib/db';
+import { all, get, run, Row } from '@/lib/db';
 
 export const metadata = { title: 'Masuk' };
 
@@ -39,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 /* Mode tanpa login: pilih akun untuk mencoba alur tiap peran. */
 async function PickUser() {
   const me = await currentUser();
-  const users = db().prepare('SELECT username, name, role FROM users WHERE active = 1 ORDER BY id').all() as Row[];
+  const users = await all('SELECT username, name, role FROM users WHERE active = 1 ORDER BY id') as Row[];
   return (
     <main className="login">
       <div className="panel">

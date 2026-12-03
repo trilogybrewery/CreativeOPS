@@ -1,7 +1,7 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import crypto from 'node:crypto';
-import { db, Row } from './db';
+import { all, get, run, Row } from './db';
 
 const COOKIE = 'co_session';
 const AS_COOKIE = 'co_as';
@@ -39,7 +39,7 @@ function sha(token: string) {
 export async function createSession(userId: number) {
   const token = crypto.randomBytes(32).toString('hex');
   const expires = new Date(Date.now() + DAYS * 864e5);
-  db().prepare('INSERT INTO sessions(token, user_id, expires_at) VALUES (?,?,?)').run(sha(token), userId, expires.toISOString());
+  await run('INSERT INTO sessions(token, user_id, expires_at) VALUES (?,?,?)', sha(token), userId, expires.toISOString());
   const h = await headers();
   const secure = (h.get('x-forwarded-proto') || '').split(',')[0].trim() === 'https';
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure, path: '/', expires });
@@ -48,7 +48,7 @@ export async function createSession(userId: number) {
 export async function destroySession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) db().prepare('DELETE FROM sessions WHERE token = ?').run(sha(token));
+  if (token) await run('DELETE FROM sessions WHERE token = ?', sha(token));
   jar.delete(COOKIE);
   jar.delete(AS_COOKIE);
 }
@@ -58,18 +58,14 @@ export async function currentUser(): Promise<User | null> {
     // Belum memilih akun: arahkan ke halaman pilih akun (lewat requireUser).
     const as = (await cookies()).get(AS_COOKIE)?.value;
     if (!as) return null;
-    const r = db().prepare(`SELECT ${USER_COLS} FROM users u WHERE u.username = ? AND u.active = 1`).get(as) as Row | undefined;
+    const r = await get(`SELECT ${USER_COLS} FROM users u WHERE u.username = ? AND u.active = 1`, as) as Row | undefined;
     return r ? ({ ...(r as User), must_change: 0 }) : null;
   }
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const r = db()
-    .prepare(
-      `SELECT u.id, u.username, u.name, u.role, u.division, u.job, u.must_change, u.producer
+  const r = await get(`SELECT u.id, u.username, u.name, u.role, u.division, u.job, u.must_change, u.producer
        FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.token = ? AND s.expires_at > ? AND u.active = 1`
-    )
-    .get(sha(token), new Date().toISOString()) as Row | undefined;
+       WHERE s.token = ? AND s.expires_at > ? AND u.active = 1`, sha(token), new Date().toISOString()) as Row | undefined;
   return (r as User) || null;
 }
 

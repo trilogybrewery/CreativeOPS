@@ -39,7 +39,7 @@ export default function PushToggle() {
         return;
       }
       const reg = await navigator.serviceWorker.ready;
-      const { publicKey } = await (await fetch('/api/push')).json();
+      const { publicKey } = (await (await fetch('/api/push')).json()) as { publicKey: string };
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
       const r = await fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) });
       if (!r.ok) throw new Error();

@@ -3,28 +3,62 @@ import { WORK, SLA, TIMEZONE } from './config';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
+/*
+ * Semua hitungan waktu memakai jam WIB (UTC+7, tanpa DST), tidak bergantung zona server.
+ * Di Cloudflare Workers jam server selalu UTC, jadi tanggal digeser manual:
+ * wall(d) = Date yang field UTC-nya berisi jam dinding WIB; real(w) = kebalikannya.
+ */
+const OFF = 7 * 3600e3;
+const wall = (d: Date) => new Date(d.getTime() + OFF);
+const real = (w: Date) => new Date(w.getTime() - OFF);
+const ymdW = (w: Date) => `${w.getUTCFullYear()}-${pad(w.getUTCMonth() + 1)}-${pad(w.getUTCDate())}`;
+
 export function pad(n: number) {
   return n < 10 ? '0' + n : '' + n;
 }
+/** Tanggal WIB (YYYY-MM-DD) dari sebuah waktu. */
 export function ymd(d: Date) {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return ymdW(wall(d));
 }
 export function today() {
   return ymd(new Date());
 }
+/** Waktu tepat tengah malam WIB untuk tanggal YYYY-MM-DD. */
 export function parseYmd(s: string) {
   const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
+  return real(new Date(Date.UTC(y, m - 1, d)));
+}
+/** Jam tertentu (WIB) pada tanggal YYYY-MM-DD. */
+export function atWib(s: string, hour: number, minute = 0) {
+  return new Date(parseYmd(s).getTime() + (hour * 60 + minute) * 60000);
+}
+export function addDays(d: Date, n: number) {
+  return new Date(d.getTime() + n * 864e5);
+}
+/** Hari (0 = Minggu) dan jam WIB dari sebuah waktu. */
+export function wibParts(d: Date) {
+  const w = wall(d);
+  return { dow: w.getUTCDay(), hour: w.getUTCHours(), minute: w.getUTCMinutes(), hm: w.getUTCHours() * 60 + w.getUTCMinutes() };
+}
+/** Nilai untuk <input type="datetime-local"> dalam jam WIB, dan kebalikannya. */
+export function toLocalInput(s?: string | null) {
+  if (!s) return '';
+  return wall(new Date(s)).toISOString().slice(0, 16);
+}
+export function fromLocalInput(s: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s || '');
+  if (!m) return null;
+  return real(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])));
 }
 export function fmtDate(s?: string | null) {
   if (!s) return '—';
-  const d = s.length <= 10 ? parseYmd(s) : new Date(s);
-  return `${d.getDate()} ${MON[d.getMonth()]}`;
+  const w = wall(s.length <= 10 ? parseYmd(s) : new Date(s));
+  return `${w.getUTCDate()} ${MON[w.getUTCMonth()]}`;
 }
 export function fmtDateTime(s?: string | null) {
   if (!s) return '—';
-  const d = new Date(s);
-  return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}, ${pad(d.getHours())}.${pad(d.getMinutes())}`;
+  const w = wall(new Date(s));
+  return `${DOW[w.getUTCDay()]} ${w.getUTCDate()} ${MON[w.getUTCMonth()]}, ${pad(w.getUTCHours())}.${pad(w.getUTCMinutes())}`;
 }
 export function fmtYm(ym: string) {
   const [y, m] = ym.split('-');
@@ -34,78 +68,77 @@ export function daysLate(dateStr: string) {
   return Math.round((parseYmd(today()).getTime() - parseYmd(dateStr.slice(0, 10)).getTime()) / 864e5);
 }
 
-/* ---------- jam kerja ---------- */
-function isWorkday(d: Date) {
-  return WORK.days.includes(d.getDay());
+/* ---------- jam kerja (semua helper di bawah bekerja pada jam dinding WIB) ---------- */
+function isWorkdayW(w: Date) {
+  return WORK.days.includes(w.getUTCDay());
 }
-function nextWorkStart(d: Date) {
-  const n = new Date(d);
-  n.setDate(n.getDate() + 1);
-  n.setHours(WORK.startHour, 0, 0, 0);
-  while (!isWorkday(n)) n.setDate(n.getDate() + 1);
+function nextWorkStartW(w: Date) {
+  const n = new Date(w);
+  n.setUTCDate(n.getUTCDate() + 1);
+  n.setUTCHours(WORK.startHour, 0, 0, 0);
+  while (!isWorkdayW(n)) n.setUTCDate(n.getUTCDate() + 1);
   return n;
 }
-function clampToWork(d: Date) {
-  const n = new Date(d);
-  if (!isWorkday(n)) {
-    n.setHours(WORK.startHour, 0, 0, 0);
-    while (!isWorkday(n)) n.setDate(n.getDate() + 1);
+function clampToWorkW(w: Date) {
+  const n = new Date(w);
+  if (!isWorkdayW(n)) {
+    n.setUTCHours(WORK.startHour, 0, 0, 0);
+    while (!isWorkdayW(n)) n.setUTCDate(n.getUTCDate() + 1);
     return n;
   }
-  if (n.getHours() < WORK.startHour) {
-    n.setHours(WORK.startHour, 0, 0, 0);
+  if (n.getUTCHours() < WORK.startHour) {
+    n.setUTCHours(WORK.startHour, 0, 0, 0);
     return n;
   }
-  if (n.getHours() >= WORK.endHour) return nextWorkStart(n);
+  if (n.getUTCHours() >= WORK.endHour) return nextWorkStartW(n);
   return n;
 }
 /** Tambah N jam kerja ke sebuah waktu, melompati malam dan akhir pekan. */
 export function addWorkHours(from: Date, hours: number): Date {
-  let d = clampToWork(from);
+  let d = clampToWorkW(wall(from));
   let left = Math.max(0, hours) * 60;
   for (let guard = 0; guard < 400; guard++) {
     const end = new Date(d);
-    end.setHours(WORK.endHour, 0, 0, 0);
+    end.setUTCHours(WORK.endHour, 0, 0, 0);
     const avail = (end.getTime() - d.getTime()) / 60000;
-    if (left <= avail) return new Date(d.getTime() + left * 60000);
+    if (left <= avail) return real(new Date(d.getTime() + left * 60000));
     left -= avail;
-    d = nextWorkStart(d);
+    d = nextWorkStartW(d);
   }
-  return d;
+  return real(d);
 }
 export function workdaysBetween(a: string, b: string) {
-  const d = parseYmd(a);
-  const e = parseYmd(b);
+  const d = wall(parseYmd(a));
+  const e = wall(parseYmd(b));
   let n = 0;
   while (d <= e) {
-    if (isWorkday(d)) n++;
-    d.setDate(d.getDate() + 1);
+    if (isWorkdayW(d)) n++;
+    d.setUTCDate(d.getUTCDate() + 1);
   }
   return n;
 }
 
 /* ---------- siklus mingguan ---------- */
+/** Senin 00.00 WIB dari minggu sebuah waktu. */
 export function mondayOf(d: Date) {
-  const n = new Date(d);
-  n.setHours(0, 0, 0, 0);
-  const dow = n.getDay() === 0 ? 7 : n.getDay();
-  n.setDate(n.getDate() - (dow - 1));
-  return n;
+  const n = wall(d);
+  n.setUTCHours(0, 0, 0, 0);
+  const dow = n.getUTCDay() === 0 ? 7 : n.getUTCDay();
+  n.setUTCDate(n.getUTCDate() - (dow - 1));
+  return real(n);
 }
 function slot(monday: Date, s: { dow: number; hour: number; minute: number }) {
-  const n = new Date(monday);
-  n.setDate(n.getDate() + (s.dow - 1));
-  n.setHours(s.hour, s.minute, 0, 0);
-  return n;
+  const n = wall(monday);
+  n.setUTCDate(n.getUTCDate() + (s.dow - 1));
+  n.setUTCHours(s.hour, s.minute, 0, 0);
+  return real(n);
 }
 /** Batas request minggu ini (Kamis 15.00). */
 export function requestCutoff(now = new Date()) {
   return slot(mondayOf(now), SLA.request);
 }
 export function nextMonday(now = new Date()) {
-  const m = mondayOf(now);
-  m.setDate(m.getDate() + 7);
-  return m;
+  return addDays(mondayOf(now), 7);
 }
 /** Jadwal baku tahap 1–4 untuk sebuah siklus (cycle = tanggal Senin, YYYY-MM-DD). */
 export function standardDue(cycle: string, stage: number): Date | null {
@@ -121,14 +154,14 @@ export function standardDue(cycle: string, stage: number): Date | null {
 export type Week = { name: string; start: string; end: string; workdays: number };
 export function weeksOf(ym: string): Week[] {
   const [y, m] = ym.split('-').map(Number);
-  const last = new Date(y, m, 0).getDate();
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const out: Week[] = [];
   let d = 1;
   while (d <= last) {
-    const s = new Date(y, m - 1, d);
-    const dow = s.getDay();
+    const s = new Date(Date.UTC(y, m - 1, d));
+    const dow = s.getUTCDay();
     const e = Math.min(last, d + (dow === 0 ? 0 : 7 - dow));
-    out.push({ name: '', start: ymd(s), end: ymd(new Date(y, m - 1, e)), workdays: 0 });
+    out.push({ name: '', start: ymdW(s), end: ymdW(new Date(Date.UTC(y, m - 1, e))), workdays: 0 });
     d = e + 1;
   }
   out.forEach((w) => (w.workdays = workdaysBetween(w.start, w.end)));
@@ -147,8 +180,9 @@ export function weeksOf(ym: string): Week[] {
   return out;
 }
 export function lastWorkdayOfMonth(d: Date) {
-  const n = new Date(d.getFullYear(), d.getMonth() + 1, 0);
-  while (!isWorkday(n)) n.setDate(n.getDate() - 1);
-  return ymd(n);
+  const w = wall(d);
+  const n = new Date(Date.UTC(w.getUTCFullYear(), w.getUTCMonth() + 1, 0));
+  while (!isWorkdayW(n)) n.setUTCDate(n.getUTCDate() - 1);
+  return ymdW(n);
 }
 export { TIMEZONE };

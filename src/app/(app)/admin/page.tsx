@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { mergeProjectAction, resetPasswordAction, saveBreakdownAction, saveTypeAction, saveUserAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
-import { db, Row } from '@/lib/db';
+import { all, get, run, Row } from '@/lib/db';
 import { BREAKDOWN_CATEGORIES, DIVISIONS, PRE_CATEGORIES, PRE_COLORS, ROLES, STP_UNITS } from '@/lib/config';
 import { projectNames } from '@/lib/tickets';
 import { Topbar } from '@/components/ui';
@@ -42,10 +42,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const u = await requireUser();
   if (u.role !== 'admin') redirect('/board');
   const sp = await searchParams;
-  const users = db().prepare('SELECT * FROM users ORDER BY active DESC, id').all() as Row[];
-  const types = db().prepare('SELECT * FROM production_types ORDER BY sort').all() as Row[];
-  const breakdown = db().prepare('SELECT * FROM production_breakdown ORDER BY category, sort, id').all() as Row[];
-  const names = projectNames();
+  const users = await all('SELECT * FROM users ORDER BY active DESC, id') as Row[];
+  const types = await all('SELECT * FROM production_types ORDER BY sort') as Row[];
+  const breakdown = await all('SELECT * FROM production_breakdown ORDER BY category, sort, id') as Row[];
+  const names = await projectNames();
   return (
     <>
       <Topbar title="Admin" desc="Kelola akun, production type, dan nama project." />

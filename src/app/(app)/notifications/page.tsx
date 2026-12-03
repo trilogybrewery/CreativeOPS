@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { markAllReadAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
-import { db, Row } from '@/lib/db';
+import { all, get, run, Row } from '@/lib/db';
 import { fmtDateTime } from '@/lib/time';
 import { Topbar } from '@/components/ui';
 
@@ -9,7 +9,7 @@ export const metadata = { title: 'Notifikasi' };
 
 export default async function NotificationsPage() {
   const u = await requireUser();
-  const list = db().prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 150').all(u.id) as Row[];
+  const list = await all('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 150', u.id) as Row[];
   const unread = list.filter((n) => !n.read_at).length;
   return (
     <>

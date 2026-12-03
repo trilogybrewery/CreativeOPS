@@ -1,24 +1,22 @@
-import { db, Row } from './db';
+import { all, get, run, Row } from './db';
 import { IDEAL_HOURS_PER_DAY, ISSUES, STAGES, loadStatus } from './config';
 import { hoursOf, typesMap } from './tickets';
 import { today, weeksOf, Week } from './time';
 
-export function availableMonths(): string[] {
-  const rows = db().prepare("SELECT DISTINCT substr(deadline, 1, 7) AS m FROM tickets WHERE deadline <> '' ORDER BY m").all() as Row[];
+export async function availableMonths(): Promise<string[]> {
+  const rows = await all("SELECT DISTINCT substr(deadline, 1, 7) AS m FROM tickets WHERE deadline <> '' ORDER BY m") as Row[];
   const out = rows.map((r) => r.m);
   const cur = today().slice(0, 7);
   if (!out.includes(cur)) out.push(cur);
   return out.sort();
 }
-export function pickMonth(q?: string) {
-  const months = availableMonths();
+export async function pickMonth(q?: string) {
+  const months = await availableMonths();
   return q && months.includes(q) ? q : today().slice(0, 7);
 }
 
-function monthTickets(ym: string): Row[] {
-  return db()
-    .prepare(`SELECT t.*, p.name AS pic_name FROM tickets t LEFT JOIN users p ON p.id = t.pic_id WHERE substr(t.deadline, 1, 7) = ?`)
-    .all(ym) as Row[];
+async function monthTickets(ym: string): Promise<Row[]> {
+  return await all(`SELECT t.*, p.name AS pic_name FROM tickets t LEFT JOIN users p ON p.id = t.pic_id WHERE substr(t.deadline, 1, 7) = ?`, ym) as Row[];
 }
 function agg(list: Row[]) {
   let planned = 0;
@@ -34,11 +32,11 @@ const isLate = (t: Row) => !t.done && t.deadline && t.deadline < today();
 export type WeekRow = Week & { intake: number; planned: number; actual: number; ach: number; hours: number; ideal: number; current: boolean };
 export type PersonRow = { name: string; perWeek: number[]; total: number; ideal: number; ratio: number; status: ReturnType<typeof loadStatus> };
 
-export function weeklyReport(ym: string) {
-  const types = typesMap();
-  const list = monthTickets(ym);
+export async function weeklyReport(ym: string) {
+  const types = await typesMap();
+  const list = await monthTickets(ym);
   const weeks = weeksOf(ym);
-  const team = db().prepare('SELECT id, name FROM users WHERE producer = 1 AND active = 1 ORDER BY id').all() as Row[];
+  const team = await all('SELECT id, name FROM users WHERE producer = 1 AND active = 1 ORDER BY id') as Row[];
   const per: Record<string, number[]> = {};
   team.forEach((m) => (per[m.name] = weeks.map(() => 0)));
   const now = today();
@@ -66,20 +64,19 @@ export function weeklyReport(ym: string) {
   return { total: agg(list), weekRows, people, carry, teamSize: team.length, workdays: totalWd };
 }
 
-export function dashboard(ym: string) {
-  const w = weeklyReport(ym);
-  const open = db().prepare(`SELECT t.*, p.name AS pic_name FROM tickets t LEFT JOIN users p ON p.id = t.pic_id WHERE t.done = 0`).all() as Row[];
+export async function dashboard(ym: string) {
+  const w = await weeklyReport(ym);
+  const open = await all(`SELECT t.*, p.name AS pic_name FROM tickets t LEFT JOIN users p ON p.id = t.pic_id WHERE t.done = 0`) as Row[];
   const late = open.filter(isLate).sort((a, b) => (a.deadline < b.deadline ? -1 : 1));
   const pipeline = STAGES.map((name, i) => ({ name, n: open.filter((t) => t.stage === i + 1).length }));
-  const doneCount = (db().prepare('SELECT COUNT(*) AS n FROM tickets WHERE done = 1').get() as Row).n;
+  const doneCount = (await get('SELECT COUNT(*) AS n FROM tickets WHERE done = 1') as Row).n;
   const nowIso = new Date().toISOString();
   const slaLate = open.filter((t) => t.stage_due && t.stage_due < nowIso).length;
   return { ...w, open: open.length, late, pipeline, doneCount, slaLate };
 }
 
-export function monthlyReport(ym: string) {
-  const d = db();
-  const list = monthTickets(ym);
+export async function monthlyReport(ym: string) {
+  const list = await monthTickets(ym);
   const byProject = new Map<string, Row[]>();
   for (const t of list) {
     const k = t.project || '';
@@ -98,31 +95,28 @@ export function monthlyReport(ym: string) {
   const named = projects.filter((p) => p.name);
 
   // Direction: creative brief (tahap 3) yang diteruskan di bulan ini, dan berapa yang tepat waktu.
-  const briefs = d.prepare("SELECT due_at, left_at FROM stage_log WHERE stage = 3 AND forward = 1 AND substr(left_at, 1, 7) = ?").all(ym) as Row[];
+  const briefs = await all("SELECT due_at, left_at FROM stage_log WHERE stage = 3 AND forward = 1 AND substr(left_at, 1, 7) = ?", ym) as Row[];
   const briefsOnTime = briefs.filter((b) => !b.due_at || b.left_at <= b.due_at).length;
 
   // First-pass approval: ticket yang lolos QC di bulan ini tanpa pernah direvisi.
-  const passed = d
-    .prepare(`SELECT DISTINCT s.ticket_id, t.rev_count FROM stage_log s JOIN tickets t ON t.id = s.ticket_id
-              WHERE s.stage = 7 AND s.forward = 1 AND substr(s.left_at, 1, 7) = ?`)
-    .all(ym) as Row[];
+  const passed = await all(`SELECT DISTINCT s.ticket_id, t.rev_count FROM stage_log s JOIN tickets t ON t.id = s.ticket_id
+              WHERE s.stage = 7 AND s.forward = 1 AND substr(s.left_at, 1, 7) = ?`, ym) as Row[];
   const firstPass = passed.filter((p) => !p.rev_count).length;
 
   // QC tepat waktu (2 jam kerja).
-  const qc = d.prepare("SELECT due_at, left_at FROM stage_log WHERE stage = 6 AND left_at IS NOT NULL AND substr(left_at, 1, 7) = ?").all(ym) as Row[];
+  const qc = await all("SELECT due_at, left_at FROM stage_log WHERE stage = 6 AND left_at IS NOT NULL AND substr(left_at, 1, 7) = ?", ym) as Row[];
   const qcOnTime = qc.filter((q) => !q.due_at || q.left_at <= q.due_at).length;
 
+  const issueRows = await all("SELECT issue, COUNT(*) AS n FROM events WHERE kind = 'revision' AND substr(at, 1, 7) = ? GROUP BY issue", ym);
   const issues = Object.keys(ISSUES).map((k) => ({
     key: k,
     label: ISSUES[k].label,
-    n: (d.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'revision' AND issue = ? AND substr(at, 1, 7) = ?").get(k, ym) as Row).n,
+    n: (issueRows.find((r) => r.issue === k)?.n as number) || 0,
   }));
-  const returned = (d.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'return' AND substr(at, 1, 7) = ?").get(ym) as Row).n;
-  const urgent = d
-    .prepare("SELECT division, urgent, COUNT(*) AS n FROM tickets WHERE urgent <> '' AND substr(created_at, 1, 7) = ? GROUP BY division, urgent")
-    .all(ym) as Row[];
+  const returned = (await get("SELECT COUNT(*) AS n FROM events WHERE kind = 'return' AND substr(at, 1, 7) = ?", ym) as Row).n;
+  const urgent = await all("SELECT division, urgent, COUNT(*) AS n FROM tickets WHERE urgent <> '' AND substr(created_at, 1, 7) = ? GROUP BY division, urgent", ym) as Row[];
   const notes: Record<string, string> = {};
-  for (const r of d.prepare('SELECT k, v FROM notes WHERE period = ?').all(ym) as Row[]) notes[r.k] = r.v;
+  for (const r of await all('SELECT k, v FROM notes WHERE period = ?', ym) as Row[]) notes[r.k] = r.v;
 
   return {
     intake: list.length,

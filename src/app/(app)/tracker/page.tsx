@@ -27,8 +27,8 @@ export default async function TrackerPage({ searchParams }: { searchParams: Prom
   if (sp.status === 'open') where.push('t.done = 0');
   if (sp.status === 'done') where.push('t.done = 1');
   if (sp.status === 'late') { where.push("t.done = 0 AND t.deadline <> '' AND t.deadline < ?"); params.push(today()); }
-  const list = listTickets(u, (where.length ? 'AND ' + where.join(' AND ') : '') + " ORDER BY (t.deadline = '') ASC, t.deadline DESC, t.id DESC LIMIT 600", params);
-  const types = typesMap();
+  const list = await listTickets(u, (where.length ? 'AND ' + where.join(' AND ') : '') + " ORDER BY (t.deadline = '') ASC, t.deadline DESC, t.id DESC LIMIT 600", params);
+  const types = await typesMap();
   const totalHours = list.reduce((s, t) => s + hoursOf(t, types), 0);
   const all = seesAll(u);
 
@@ -40,13 +40,13 @@ export default async function TrackerPage({ searchParams }: { searchParams: Prom
           <input className="field" style={{ width: 220 }} type="search" name="q" defaultValue={sp.q || ''} placeholder="Cari judul, brief, project" aria-label="Cari" />
           <select className="field" style={{ width: 'auto' }} name="m" defaultValue={sp.m || ''} aria-label="Bulan">
             <option value="">Semua bulan</option>
-            {availableMonths().map((m) => <option key={m} value={m}>{fmtYm(m)}</option>)}
+            {(await availableMonths()).map((m) => <option key={m} value={m}>{fmtYm(m)}</option>)}
           </select>
           {all ? (
             <>
               <select className="field" style={{ width: 'auto' }} name="pic" defaultValue={sp.pic || ''} aria-label="PIC">
                 <option value="">Semua PIC</option>
-                {producers().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {(await producers()).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
               <select className="field" style={{ width: 'auto' }} name="division" defaultValue={sp.division || ''} aria-label="Divisi">
                 <option value="">Semua divisi</option>

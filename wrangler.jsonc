@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Semua resource di sini khusus Creative Ops; tidak memakai worker, database, atau bucket lain.
+  "name": "creative-ops",
+  "main": "worker.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    // Ganti database_id dengan ID dari dashboard Cloudflare (D1 > creative-ops).
+    { "binding": "DB", "database_name": "creative-ops", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "creative-ops-files" }],
+  // Reminder terjadwal (SLA, ringkasan pagi, report): tiap 5 menit.
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

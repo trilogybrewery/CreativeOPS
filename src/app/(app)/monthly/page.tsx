@@ -13,16 +13,16 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
   const u = await requireUser();
   if (!seesReports(u)) redirect('/board');
   const sp = await searchParams;
-  const ym = pickMonth(sp.m);
-  const r = monthlyReport(ym);
+  const ym = await pickMonth(sp.m);
+  const r = await monthlyReport(ym);
   const canWrite = u.role === 'cd' || u.role === 'admin';
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
-  const names = canWrite ? projectNames() : [];
+  const names = canWrite ? await projectNames() : [];
 
   return (
     <>
       <Topbar title={`Monthly report CD · ${fmtYm(ym)}`} desc="Angka diambil dari ticket dan riwayat tahapnya. CD hanya menulis tiga catatan di bagian bawah.">
-        <MonthSelect months={availableMonths().map((m) => ({ value: m, label: fmtYm(m) }))} value={ym} />
+        <MonthSelect months={(await availableMonths()).map((m) => ({ value: m, label: fmtYm(m) }))} value={ym} />
       </Topbar>
       <div className="content">
         {sp.saved ? <div className="alert good">Catatan tersimpan.</div> : null}

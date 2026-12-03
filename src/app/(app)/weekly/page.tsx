@@ -13,12 +13,12 @@ export const metadata = { title: 'Weekly AD' };
 export default async function WeeklyPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const u = await requireUser();
   if (!seesReports(u)) redirect('/board');
-  const ym = pickMonth((await searchParams).m);
-  const r = weeklyReport(ym);
+  const ym = await pickMonth((await searchParams).m);
+  const r = await weeklyReport(ym);
   return (
     <>
       <Topbar title={`Weekly report AD · ${fmtYm(ym)}`} desc="Tersusun otomatis dari ticket. Laporan bulanan adalah gabungan semua minggu di bawah.">
-        <MonthSelect months={availableMonths().map((m) => ({ value: m, label: fmtYm(m) }))} value={ym} />
+        <MonthSelect months={(await availableMonths()).map((m) => ({ value: m, label: fmtYm(m) }))} value={ym} />
       </Topbar>
       <div className="content">
         <div className="tiles">
