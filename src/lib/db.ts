@@ -1,4 +1,4 @@
-import { BREAKDOWN_SEED } from './config';
+import { BREAKDOWN_SEED, PRE_SEED } from './config';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -193,6 +193,17 @@ function seedBreakdownOnce(d: Database.Database) {
   })();
 }
 
+/* Rincian tahap pra-produksi 01–04 (3 Des 2026): isi awal dari PRE_SEED, jalan sekali. */
+function seedPreOnce(d: Database.Database) {
+  const key = 'migr_pre_breakdown_20261203';
+  if (d.prepare('SELECT 1 FROM settings WHERE k = ?').get(key)) return;
+  const ins = d.prepare('INSERT INTO production_breakdown(category, sort, stage, easy_min, hard_min) VALUES (?,?,?,?,?)');
+  d.transaction(() => {
+    for (const [cat, rows] of Object.entries(PRE_SEED)) rows.forEach((r, i) => ins.run(cat, i, r[0], r[1], r[2]));
+    d.prepare("INSERT INTO settings(k, v) VALUES (?, '1')").run(key);
+  })();
+}
+
 export function db(): Database.Database {
   if (g.__coDb) return g.__coDb;
   fs.mkdirSync(FILES_DIR, { recursive: true });
@@ -209,6 +220,7 @@ export function db(): Database.Database {
   updateTypesOnce(d);
   fixProductionShotEasyOnce(d);
   seedBreakdownOnce(d);
+  seedPreOnce(d);
   g.__coDb = d;
   return d;
 }

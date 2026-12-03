@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { db, hashPassword, verifyPassword, Row } from '@/lib/db';
 import { createSession, destroySession, LOGIN_REQUIRED, loginBlocked, loginFailed, loginOk, requireUser, setActingUser, User } from '@/lib/auth';
 import * as T from '@/lib/tickets';
-import { BREAKDOWN_CATEGORIES, DIVISIONS, ROLES } from '@/lib/config';
+import { BREAKDOWN_CATEGORIES, DIVISIONS, PRE_CATEGORIES, ROLES } from '@/lib/config';
 import { resolveStored } from '@/lib/files';
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
@@ -289,7 +289,7 @@ function syncBreakdownTotals(category: string) {
 export async function saveBreakdownAction(fd: FormData) {
   await requireAdmin();
   const category = str(fd, 'category');
-  if (!BREAKDOWN_CATEGORIES.some((c) => c.key === category)) redirect('/admin?e=invalid');
+  if (![...BREAKDOWN_CATEGORIES, ...PRE_CATEGORIES].some((c) => c.key === category)) redirect('/admin?e=invalid');
   const id = Number(fd.get('id')) || 0;
   const stage = str(fd, 'stage');
   const easy = Number(fd.get('easy'));

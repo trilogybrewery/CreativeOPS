@@ -219,3 +219,4 @@ ul.plain li:last-child { border-bottom: 0; padding-bottom: 0; } ul.plain li > :f
 .bd p { margin: 0; }
 tr.bd-total td { background: var(--side); }
 .bd td:first-child { min-width: 230px; } .bd td:first-child .field { width: 100%; }
+.bd-dod { margin: 4px 0 0; padding-left: 18px; } .bd-dod li { margin: 2px 0; }

@@ -96,6 +96,57 @@ export const BREAKDOWN_CATEGORIES: { key: string; title: string; track: string; 
   { key: 'shot', title: 'Production Shot', track: 'Craft', easy: 'Production Shot Easy', hard: 'Production Shot Hard', output: 'Raw footage atau raw photos siap diserahkan.' },
   { key: 'install', title: 'Installation', track: 'Production', easy: 'Installation Easy', hard: 'Installation Hard', output: 'Instalasi selesai dan siap diperiksa.' },
 ];
+/*
+ * Rincian tahap pra-produksi (01–04), menit per aktivitas untuk Production Track dan Craft Track.
+ * Hanya acuan waktu; tidak mengubah durasi production type. Disimpan di tabel yang sama
+ * (easy_min = Production Track, hard_min = Craft Track).
+ */
+export const PRE_CATEGORIES: { key: string; no: number; title: string; holder: string; desc: string; output: string; dod: string[] }[] = [
+  {
+    key: 'pre_request', no: 1, title: 'Request', holder: 'CD, Brand, Sales, Digital',
+    desc: 'Tahapan untuk memastikan kebutuhan pekerjaan sudah lengkap sebelum masuk Alignment.',
+    output: 'Request lengkap dan siap dibahas.',
+    dod: ['Objective dan kebutuhan pekerjaan jelas.', 'Deliverable dan spesifikasinya tersedia.', 'Supporting assets tersedia.', 'Requested deadline dan priority tercantum.'],
+  },
+  {
+    key: 'pre_align', no: 2, title: 'Alignment', holder: 'CD + Brand',
+    desc: 'Tahapan untuk menyamakan kebutuhan bisnis, komunikasi brand, dan arah kreatif sebelum pekerjaan diturunkan ke Creative Brief.',
+    output: 'Objective, scope dan direction yang sudah disepakati.',
+    dod: ['Brand dan CD sudah memiliki pemahaman yang sama.', 'Arah komunikasi dan kreatif disepakati.', 'Scope pekerjaan tidak ambigu.', 'Priority dan target deadline disepakati.'],
+  },
+  {
+    key: 'pre_brief', no: 3, title: 'Creative Brief', holder: 'CD + AD',
+    desc: 'Tahapan untuk menerjemahkan hasil Alignment menjadi panduan kreatif yang jelas, terukur, dan bisa langsung dieksekusi oleh tim Production.',
+    output: 'Approved Creative Brief, siap masuk Production Setup.',
+    dod: ['Creative direction sudah jelas.', 'Visual reference dan moodboard tersedia sesuai kebutuhan.', 'Messaging dan deliverable sudah ditentukan.', 'Tidak ada keputusan kreatif mendasar yang masih menggantung.', 'CD dan AD sudah menyepakati brief.'],
+  },
+  {
+    key: 'pre_setup', no: 4, title: 'Production Setup', holder: 'AD',
+    desc: 'Tahapan untuk menerjemahkan Creative Brief yang sudah selesai menjadi pekerjaan yang siap dieksekusi oleh tim Production.',
+    output: 'Task siap dikerjakan oleh PIC Production.',
+    dod: ['Production type sudah ditentukan.', 'PIC sudah ditentukan.', 'Asset dan kebutuhan teknis sudah tersedia.', 'Workload sudah disesuaikan dengan kapasitas PIC.', 'Start date dan deadline sudah ditentukan.'],
+  },
+];
+export const PRE_SEED: Record<string, [string, number, number][]> = {
+  pre_request: [
+    ['Project identification', 2, 5], ['Objective & requirements', 3, 5], ['Deliverable specification', 3, 5],
+    ['Supporting asset collection', 5, 10], ['Deadline & priority submission', 2, 5],
+  ],
+  pre_align: [
+    ['Request review', 5, 5], ['Business & communication objective', 5, 10], ['Brand & creative direction', 5, 15],
+    ['Scope & deliverable alignment', 5, 10], ['Priority & timeline alignment', 5, 10], ['Decision & documentation', 5, 10],
+  ],
+  pre_brief: [
+    ['Alignment result review', 5, 10], ['Creative objective definition', 5, 10], ['Reference & moodboard', 5, 20],
+    ['Visual direction development', 5, 20], ['Content & messaging direction', 5, 10], ['Deliverable specification', 5, 10],
+    ['Brief documentation', 10, 15], ['CD & AD internal review', 5, 10],
+  ],
+  pre_setup: [
+    ['Creative brief review', 5, 5], ['Production type classification', 2, 5], ['Technical requirement mapping', 3, 10],
+    ['Asset readiness verification', 5, 10], ['PIC & resource allocation', 5, 10], ['Workload & timeline scheduling', 5, 10],
+    ['Task handover', 5, 10],
+  ],
+};
 export const BREAKDOWN_SEED: Record<string, [string, number, number][]> = {
   graphic: [
     ['Brief understanding', 3, 5], ['Asset preparation', 2, 5], ['Visual exploration', 0, 10],
