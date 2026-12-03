@@ -20,6 +20,34 @@ export default function NavLinks({ items, unread }: { items: Item[]; unread: num
     }, 45000);
     return () => clearInterval(id);
   }, []);
+  // Segarkan juga saat aplikasi dibuka lagi dari latar belakang.
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) return;
+      fetch('/api/notifications')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: any) => j && setCount(j.unread))
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  // Angka merah di ikon aplikasi (kalau web sudah dipasang ke layar HP / desktop).
+  useEffect(() => {
+    const nav = navigator as any;
+    if (!nav.setAppBadge) return;
+    (count > 0 ? nav.setAppBadge(count) : nav.clearAppBadge()).catch(() => {});
+  }, [count]);
+  // Perangkat ini sudah menyalakan push: pastikan push-nya terikat ke akun yang sedang login.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => {
+        if (sub) fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON() }) }).catch(() => {});
+      })
+      .catch(() => {});
+  }, []);
   let lastGroup = '';
   return (
     <nav className="nav" aria-label="Menu utama">

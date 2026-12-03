@@ -1,5 +1,5 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import { all, getSetting, later, run, setSetting } from './db';
+import { all, get, getSetting, later, run, setSetting } from './db';
 import { APP_NAME } from './config';
 
 const b64u = (b: ArrayBuffer | Uint8Array) => Buffer.from(b as ArrayBuffer).toString('base64url');
@@ -23,7 +23,8 @@ async function pushTo(userId: number, text: string, ticketId?: number | null) {
   if (!subs.length) return;
   const keys = await vapidKeys();
   const subject = process.env.VAPID_SUBJECT || process.env.APP_URL || 'mailto:admin@localhost.localdomain';
-  const data = { title: APP_NAME, body: text, url: ticketId ? `/tickets/${ticketId}` : '/notifications' };
+  const unread = ((await get('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL', userId))?.n as number) || 0;
+  const data = { title: APP_NAME, body: text, url: ticketId ? `/tickets/${ticketId}` : '/notifications', unread };
   await Promise.all(
     subs.map(async (s) => {
       try {
