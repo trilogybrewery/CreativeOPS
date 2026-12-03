@@ -79,7 +79,17 @@ export default function BoardDnd({ enabled, children }: { enabled: boolean; chil
       const pic = zone.dataset.pic || '';
       if (stage === d.stage && pic === d.pic) return;
       start(async () => {
-        const r = await moveTicketAction(Number(d.id), Number(stage), pic ? Number(pic) : null);
+        // Kalau server gagal menjawab (misalnya halaman masih versi lama setelah update, atau
+        // koneksi putus), tampilkan pesan dan jangan sampai seluruh halaman jadi error.
+        let r: { error?: string };
+        try {
+          r = await moveTicketAction(Number(d.id), Number(stage), pic ? Number(pic) : null);
+        } catch (e: any) {
+          console.error('[board]', e);
+          const stale = /server action|deployment/i.test(String(e?.message || ''));
+          r = { error: stale ? 'Aplikasi baru saja diperbarui. Halaman dimuat ulang, lalu coba geser lagi.' : `Gagal memindahkan ticket: ${String(e?.message || 'server tidak menjawab').slice(0, 140)}. Muat ulang halaman lalu coba lagi.` };
+          if (stale) setTimeout(() => window.location.reload(), 1800);
+        }
         count.current++;
         setToast(r.error ? { text: r.error, tone: 'crit', n: count.current } : { text: `Ticket #${d.id} dipindahkan.`, tone: 'good', n: count.current });
         router.refresh();
