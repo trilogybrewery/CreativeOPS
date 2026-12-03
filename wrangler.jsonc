@@ -9,6 +9,9 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
+  // Login dengan username + password. Variabel yang diisi lewat dashboard tetap dipertahankan saat deploy.
+  "vars": { "LOGIN_REQUIRED": "true" },
+  "keep_vars": true,
   "d1_databases": [
     { "binding": "DB", "database_name": "creative-ops", "database_id": "79819794-8562-48e4-86cf-cb9dd188c38d" }
   ],

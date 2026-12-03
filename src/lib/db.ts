@@ -1,5 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import crypto from 'node:crypto';
+import nodeCrypto from 'node:crypto';
 import { BREAKDOWN_SEED, PRE_SEED } from './config';
 
 /*
@@ -24,7 +24,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '1';
+const SCHEMA_VERSION = '2';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -71,18 +71,56 @@ CREATE TABLE IF NOT EXISTS production_breakdown(
 CREATE TABLE IF NOT EXISTS notes(period TEXT NOT NULL, k TEXT NOT NULL, v TEXT, PRIMARY KEY(period, k))
 `;
 
-export function hashPassword(pw: string) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(pw, salt, 64).toString('hex');
-  return `${salt}:${hash}`;
+/*
+ * Password di-hash dengan PBKDF2-SHA256 (WebCrypto). Jumlah iterasinya sengaja 50.000 supaya
+ * muat di batas CPU 10 ms Cloudflare free plan; naikkan PBKDF2_ITER kalau pindah ke Workers Paid.
+ * Format: pbkdf2$<iterasi>$<salt hex>$<hash hex>. Hash scrypt lama (salt:hash) masih dikenali.
+ */
+const PBKDF2_ITER = 50000;
+const hex = (b: ArrayBuffer | Uint8Array) => Buffer.from(b as ArrayBuffer).toString('hex');
+async function pbkdf2(pw: string, salt: Uint8Array, iterations: number) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations }, key, 256));
 }
-export function verifyPassword(pw: string, stored: string) {
-  const [salt, hash] = (stored || '').split(':');
+function sameBytes(a: Uint8Array, b: Uint8Array) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+export async function hashPassword(pw: string) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${PBKDF2_ITER}$${hex(salt)}$${hex(await pbkdf2(pw, salt, PBKDF2_ITER))}`;
+}
+export async function verifyPassword(pw: string, stored: string) {
+  const s = stored || '';
+  if (s.startsWith('pbkdf2$')) {
+    const [, iter, salt, hash] = s.split('$');
+    if (!Number(iter) || !salt || !hash) return false;
+    return sameBytes(await pbkdf2(pw, new Uint8Array(Buffer.from(salt, 'hex')), Number(iter)), new Uint8Array(Buffer.from(hash, 'hex')));
+  }
+  const [salt, hash] = s.split(':');
   if (!salt || !hash) return false;
-  const test = crypto.scryptSync(pw, salt, 64);
-  const ref = Buffer.from(hash, 'hex');
-  return test.length === ref.length && crypto.timingSafeEqual(test, ref);
+  return sameBytes(new Uint8Array(nodeCrypto.scryptSync(pw, salt, 64)), new Uint8Array(Buffer.from(hash, 'hex')));
 }
+
+/*
+ * Password awal per akun (3 Des 2026), dipasang sekali saat login dinyalakan. Yang disimpan
+ * di sini hanya hash-nya; tiap akun wajib ganti password saat login pertama.
+ */
+const INITIAL_HASHES: Record<string, string> = {
+  "admin": "pbkdf2$50000$3aa08a94da7c3de968127136c4db5596$b4608d813e0ea53ff7c38d23ee1d8d7dff092574fa9130923a18a8fbb57688cd",
+  "dewa": "pbkdf2$50000$1551454a19c190269689ddfc82738e0d$d9c82cdd335f633117480338a4dc872feec12d3bcc0feee0e054c0bf4f2c38d9",
+  "david": "pbkdf2$50000$fe1f4515420ccfd012e271b7c8c18d4a$2ed79c45d03c54c892cccfb384e8717b027f6be2cb40d908dece66dc81999f57",
+  "ilham": "pbkdf2$50000$8fcf1fcb6243c5ed7f325e977e55a0d0$a3d9d2bc027a1ff7771d3f8ee5fc46d23a1e20b03e38b0215fd29e016e31a11e",
+  "ryan": "pbkdf2$50000$5e4c2ea0a2f48d609987e44b4ba5c0eb$0c4fd8c4204ea0762be813e7b0910d62988593adb95419470936982b1cfcb533",
+  "riziq": "pbkdf2$50000$de6b6cb87bb4787c7ca0810bf1c97080$0146c7db701ce1d50465a4b50f95a5badec690e2d677ed1be2ffabe76c8e2a1e",
+  "deny": "pbkdf2$50000$238b96c879874c13824b9e87785f547c$b4d783cae42283479357ceeb619724ecd640d276c90ac3bcf2ee237e1e1776f8",
+  "brand": "pbkdf2$50000$28ba6a696ca2d72baf49c4dc6fe9267f$d1b9ffc22a6872e4e13a0565b2760c34fd74565e688c02a76979f8a0e57ff1ac",
+  "sales": "pbkdf2$50000$48a4ab3221b5e20ded7d6fd6d020fd21$b99b765f082602387e1ab5800c2c59b2f6707974f47f176d26a5703c13d9fd52",
+  "digital": "pbkdf2$50000$819cbefc35f8d115a13f8c3d2c3de488$3172b44fa24db8ef24a165e53c64e5ed82df445f52011dc4e26934ef679ac5d6",
+  "bod": "pbkdf2$50000$b53cf65d759c5ad1e2df3ef9adb2209c$0607d8f60a91d9bd09fd3943acf50438306baed616073b21e4c9b08595ed9004"
+};
 
 /** Isi awal database: production type, akun, histori tracker 2026, dan rincian tahap. */
 async function seedStatements(d: D1Database): Promise<D1PreparedStatement[]> {
@@ -96,7 +134,7 @@ async function seedStatements(d: D1Database): Promise<D1PreparedStatement[]> {
   Object.entries(src.types as Record<string, [string, number, number]>).forEach(([name, v], i) => out.push(insType.bind(name, v[0], v[1], v[2], i)));
 
   // Akun awal. Password awal sama untuk semua dan wajib diganti saat login pertama.
-  const pass = hashPassword(process.env.INITIAL_PASSWORD || 'trilogy-2026');
+  const pass = await hashPassword(process.env.INITIAL_PASSWORD || 'trilogy-2026');
   const insUser = d.prepare(
     'INSERT INTO users(id, username, name, role, division, job, pass, must_change, active, producer, created_at) VALUES (?,?,?,?,?,?,?,1,?,?,?)'
   );
@@ -158,6 +196,18 @@ async function init(d: D1Database) {
     } catch (e) {
       // Instance lain sudah mengisi lebih dulu: aman diabaikan. Selain itu, lempar.
       if (!(await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'seeded'").first())) throw e;
+    }
+  }
+  // Password awal per akun: sekali saja, dan sesi lama dihapus supaya semua login ulang.
+  if (!(await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'migr_passwords_20261203'").first())) {
+    try {
+      await d.batch([
+        d.prepare("INSERT INTO settings(k, v) VALUES ('migr_passwords_20261203', '1')"),
+        ...Object.entries(INITIAL_HASHES).map(([u, h]) => d.prepare('UPDATE users SET pass = ?, must_change = 1 WHERE username = ?').bind(h, u)),
+        d.prepare('DELETE FROM sessions'),
+      ]);
+    } catch (e) {
+      if (!(await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'migr_passwords_20261203'").first())) throw e;
     }
   }
   await d.prepare("INSERT INTO settings(k, v) VALUES ('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(SCHEMA_VERSION).run();

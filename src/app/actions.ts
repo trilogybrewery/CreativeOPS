@@ -19,7 +19,7 @@ export async function loginAction(fd: FormData) {
   const password = String(fd.get('password') ?? '');
   if (loginBlocked(username)) redirect('/login?e=locked');
   const u = await get('SELECT id, pass FROM users WHERE username = ? AND active = 1', username) as Row | undefined;
-  if (!u || !verifyPassword(password, u.pass)) {
+  if (!u || !await verifyPassword(password, u.pass)) {
     loginFailed(username);
     redirect('/login?e=wrong');
   }
@@ -43,10 +43,10 @@ export async function changePasswordAction(fd: FormData) {
   const current = String(fd.get('current') ?? '');
   const next = String(fd.get('next') ?? '');
   const row = await get('SELECT pass FROM users WHERE id = ?', u.id) as Row;
-  if (!verifyPassword(current, row.pass)) redirect('/account?e=wrong');
+  if (!await verifyPassword(current, row.pass)) redirect('/account?e=wrong');
   if (next.length < 8) redirect('/account?e=short');
   if (next === current) redirect('/account?e=same');
-  await run('UPDATE users SET pass = ?, must_change = 0 WHERE id = ?', hashPassword(next), u.id);
+  await run('UPDATE users SET pass = ?, must_change = 0 WHERE id = ?', await hashPassword(next), u.id);
   revalidatePath('/', 'layout');
   redirect('/account?ok=1');
 }
@@ -238,7 +238,7 @@ export async function saveUserAction(fd: FormData) {
   } else {
     const pw = String(fd.get('password') ?? '');
     if (pw.length < 8) redirect('/admin?e=short');
-    await run('INSERT INTO users(username, name, role, division, job, pass, must_change, active, producer, created_at) VALUES (?,?,?,?,?,?,1,1,?,?)', username, name, role, division, job, hashPassword(pw), producer, new Date().toISOString());
+    await run('INSERT INTO users(username, name, role, division, job, pass, must_change, active, producer, created_at) VALUES (?,?,?,?,?,?,1,1,?,?)', username, name, role, division, job, await hashPassword(pw), producer, new Date().toISOString());
   }
   revalidatePath('/', 'layout');
   redirect('/admin?ok=1');
@@ -248,7 +248,7 @@ export async function resetPasswordAction(fd: FormData) {
   const id = Number(fd.get('uid'));
   const pw = String(fd.get('password') ?? '');
   if (pw.length < 8) redirect('/admin?e=short');
-  await run('UPDATE users SET pass = ?, must_change = 1 WHERE id = ?', hashPassword(pw), id);
+  await run('UPDATE users SET pass = ?, must_change = 1 WHERE id = ?', await hashPassword(pw), id);
   await run('DELETE FROM sessions WHERE user_id = ?', id);
   redirect('/admin?ok=1');
 }
