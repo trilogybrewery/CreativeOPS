@@ -169,6 +169,16 @@ function updateTypesOnce(d: Database.Database) {
   })();
 }
 
+/* Koreksi 3 Des 2026: Production Shot Easy 240 menit (4 jam), revisi 2 jam. Hanya baris ini, jalan sekali. */
+function fixProductionShotEasyOnce(d: Database.Database) {
+  const key = 'migr_type_pse_20261203';
+  if (d.prepare('SELECT 1 FROM settings WHERE k = ?').get(key)) return;
+  d.transaction(() => {
+    d.prepare("UPDATE production_types SET base_hours = 4, rev_hours = 2 WHERE name = 'Production Shot Easy'").run();
+    d.prepare("INSERT INTO settings(k, v) VALUES (?, '1')").run(key);
+  })();
+}
+
 export function db(): Database.Database {
   if (g.__coDb) return g.__coDb;
   fs.mkdirSync(FILES_DIR, { recursive: true });
@@ -183,6 +193,7 @@ export function db(): Database.Database {
   if (!n.n) d.transaction(() => seed(d))();
   closeAllOnce(d);
   updateTypesOnce(d);
+  fixProductionShotEasyOnce(d);
   g.__coDb = d;
   return d;
 }
