@@ -101,9 +101,9 @@ export const BREAKDOWN_CATEGORIES: { key: string; title: string; track: string; 
  * Hanya acuan waktu; tidak mengubah durasi production type. Disimpan di tabel yang sama
  * (easy_min = Production Track, hard_min = Craft Track).
  */
-export const PRE_CATEGORIES: { key: string; no: number; title: string; holder: string; desc: string; output: string; dod: string[] }[] = [
+export const PRE_CATEGORIES: { key: string; no: number; title: string; holder: string; short?: string; desc: string; output: string; dod: string[] }[] = [
   {
-    key: 'pre_request', no: 1, title: 'Request', holder: 'CD, Brand, Sales, Digital',
+    key: 'pre_request', no: 1, title: 'Request', holder: 'CD, Brand, Sales, Digital', short: 'Requester',
     desc: 'Tahapan untuk memastikan kebutuhan pekerjaan sudah lengkap sebelum masuk Alignment.',
     output: 'Request lengkap dan siap dibahas.',
     dod: ['Objective dan kebutuhan pekerjaan jelas.', 'Deliverable dan spesifikasinya tersedia.', 'Supporting assets tersedia.', 'Requested deadline dan priority tercantum.'],
@@ -127,6 +127,13 @@ export const PRE_CATEGORIES: { key: string; no: number; title: string; holder: s
     dod: ['Production type sudah ditentukan.', 'PIC sudah ditentukan.', 'Asset dan kebutuhan teknis sudah tersedia.', 'Workload sudah disesuaikan dengan kapasitas PIC.', 'Start date dan deadline sudah ditentukan.'],
   },
 ];
+/* Satuan pengukuran STP per tahap workflow. */
+export const STP_UNITS: [string, string][] = [
+  ['Request', 'Per request'], ['Alignment', 'Per project / campaign'], ['Creative Brief', 'Per creative direction'],
+  ['Production Setup', 'Per production task'], ['Production', 'Per deliverable'], ['QC & Revision', 'Per deliverable / round'],
+  ['Final Approval', 'Per approval submission'],
+];
+export const PRE_COLORS = ['#6b7280', '#7c55d9', '#4a76e0', '#4aa3d4'];
 export const PRE_SEED: Record<string, [string, number, number][]> = {
   pre_request: [
     ['Project identification', 2, 5], ['Objective & requirements', 3, 5], ['Deliverable specification', 3, 5],

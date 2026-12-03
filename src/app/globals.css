@@ -220,3 +220,13 @@ ul.plain li:last-child { border-bottom: 0; padding-bottom: 0; } ul.plain li > :f
 tr.bd-total td { background: var(--side); }
 .bd td:first-child { min-width: 230px; } .bd td:first-child .field { width: 100%; }
 .bd-dod { margin: 4px 0 0; padding-left: 18px; } .bd-dod li { margin: 2px 0; }
+.stp { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.stp h4 { margin: 0; font-size: 14px; }
+.stp-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.stp-h { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+.stp-bar { display: flex; gap: 4px; min-width: 0; }
+.stp-bar span { min-width: 36px; padding: 6px 4px; border-radius: 6px; color: #fff; font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; }
+.stp-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink2); }
+.stp-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.stp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.stp-cols p { margin: 8px 0 0; }

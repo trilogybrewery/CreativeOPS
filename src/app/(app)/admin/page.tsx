@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { mergeProjectAction, resetPasswordAction, saveBreakdownAction, saveTypeAction, saveUserAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
 import { db, Row } from '@/lib/db';
-import { BREAKDOWN_CATEGORIES, DIVISIONS, PRE_CATEGORIES, ROLES } from '@/lib/config';
+import { BREAKDOWN_CATEGORIES, DIVISIONS, PRE_CATEGORIES, PRE_COLORS, ROLES, STP_UNITS } from '@/lib/config';
 import { projectNames } from '@/lib/tickets';
 import { Topbar } from '@/components/ui';
 
@@ -121,6 +121,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <h3>Rincian tahap pra-produksi (01–04)</h3>
             <span className="small muted">Menit per aktivitas untuk Production Track dan Craft Track. Acuan waktu saja, tidak mengubah durasi production type.</span>
           </div>
+          <MasterStp breakdown={breakdown} />
           <div className="bd-grid">
             {PRE_CATEGORIES.map((c) => (
               <div className="bd" key={c.key} id={`rincian-${c.key}`}>
@@ -205,6 +206,63 @@ function BdTable({ c, title, rows, first, cols, totalLabel, totalNote, addLabel 
           </tr>
         </tbody>
       </table>
+    </div>
+  );
+}
+
+const jam = (m: number) => (m / 60).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Ringkasan Master STP pra-produksi: bar per track, tabel total, dan satuan pengukuran. */
+function MasterStp({ breakdown }: { breakdown: Row[] }) {
+  const st = PRE_CATEGORIES.map((c, i) => {
+    const rows = breakdown.filter((r) => r.category === c.key);
+    return { c, color: PRE_COLORS[i % PRE_COLORS.length], p: rows.reduce((s, r) => s + r.easy_min, 0), k: rows.reduce((s, r) => s + r.hard_min, 0) };
+  });
+  const tp = st.reduce((s, x) => s + x.p, 0);
+  const tk = st.reduce((s, x) => s + x.k, 0);
+  const max = Math.max(tp, tk, 1);
+  const track = (label: string, total: number, key: 'p' | 'k') => (
+    <div className="stp-track">
+      <div className="stp-h"><b>{label}</b><b>{(total / 60).toLocaleString('id-ID', { maximumFractionDigits: 2 })} jam</b></div>
+      <div className="stp-bar" style={{ width: `${(total / max) * 100}%` }}>
+        {st.map((x) => x[key] > 0 ? (
+          <span key={x.c.key} style={{ flex: x[key], background: x.color }} title={`${x.c.title}: ${x[key]} menit`}>{x[key]}m</span>
+        ) : null)}
+      </div>
+    </div>
+  );
+  return (
+    <div className="stp">
+      <h4>Master STP — Pre-Production</h4>
+      <div className="stp-card">
+        {track('Production Track', tp, 'p')}
+        {track('Craft Track', tk, 'k')}
+        <div className="stp-legend">{st.map((x) => <span key={x.c.key}><i style={{ background: x.color }} />{x.c.title}</span>)}</div>
+      </div>
+      <div className="stp-cols">
+        <div className="tw">
+          <table>
+            <thead><tr><th>Stage</th><th>Pemegang</th><th className="r">Production</th><th className="r">Craft</th></tr></thead>
+            <tbody>
+              {st.map((x) => (
+                <tr key={x.c.key}><td><a href={`#rincian-${x.c.key}`}>{x.c.no}. {x.c.title}</a></td><td>{x.c.short || x.c.holder}</td><td className="r num">{x.p} mnt</td><td className="r num">{x.k} mnt</td></tr>
+              ))}
+              <tr className="bd-total"><td><b>Total menit</b></td><td></td><td className="r num"><b>{tp}</b></td><td className="r num"><b>{tk}</b></td></tr>
+              <tr className="bd-total"><td><b>Total jam</b></td><td></td><td className="r num"><b>{jam(tp)}</b></td><td className="r num"><b>{jam(tk)}</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div className="tw">
+            <table>
+              <thead><tr><th>Stage</th><th>Dihitung berdasarkan</th></tr></thead>
+              <tbody>{STP_UNITS.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p className="small"><b>Creative Brief tidak dihitung per desain.</b> Kalau satu campaign punya satu creative direction dan 20 deliverable, cukup dihitung satu Creative Brief selama semuanya mengikuti arahan yang sama.</p>
+          <p className="small muted">Durasi Creative Brief (45 dan 105 menit) adalah baseline awal, bukan batas maksimal untuk pengembangan konsep campaign besar.</p>
+        </div>
+      </div>
     </div>
   );
 }
