@@ -40,6 +40,8 @@ Perintah itu membangun aplikasi lalu menjalankannya di emulator Cloudflare lokal
 
 ## Deploy ke Cloudflare
 
+Alamat produksi: https://creative-ops.dashboard-b2b.workers.dev
+
 Semua resource bernama `creative-ops`, terpisah dari project lain di akun yang sama.
 
 1. Di dashboard Cloudflare buat database D1 bernama `creative-ops`, lalu salin Database ID-nya ke `database_id` di `wrangler.jsonc`.
