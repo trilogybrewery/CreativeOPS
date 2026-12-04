@@ -49,9 +49,9 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
   );
 }
 
-export default async function BoardPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<{ q?: string; deleted?: string }> }) {
   const u = await requireUser();
-  const { q = '' } = await searchParams;
+  const { q = '', deleted = '' } = await searchParams;
   const like = `%${q.trim()}%`;
   const tickets = await listTickets(u, q.trim() ? 'AND t.done = 0 AND (t.title LIKE ? OR t.brief LIKE ? OR t.project LIKE ?)' : 'AND t.done = 0', q.trim() ? [like, like, like] : []);
   tickets.sort((a, b) => ((a.stage_due || a.deadline || '9') < (b.stage_due || b.deadline || '9') ? -1 : 1));
@@ -70,6 +70,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </form>
       </Topbar>
       <div className="content">
+        {/^\d+$/.test(deleted) ? <div className="alert good">Ticket #{deleted} sudah dihapus.</div> : null}
         <BoardDnd enabled={canDrag}>
         <div className="board">
           {STAGES.map((name, i) => {

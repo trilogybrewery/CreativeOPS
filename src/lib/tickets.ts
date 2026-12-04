@@ -1,4 +1,4 @@
-import { all, batch, get, run, Row } from './db';
+import { all, batch, bucket, get, run, Row } from './db';
 import { ISSUES, SLA, STAGES, STAGE_OWNER_LABEL, VIEWER_CHAT_STAGES } from './config';
 import { addWorkHours, standardDue, requestCutoff, mondayOf, nextMonday, ymd, parseYmd, fmtDateTime, fmtDate, atWib, addDays, fromLocalInput } from './time';
 import { notify } from './notify';
@@ -397,6 +397,28 @@ export async function chatMessages(ticketId: number, afterId = 0): Promise<Row[]
 /** Tandai notifikasi chat ticket ini sudah dibaca (dipanggil saat chat dibuka). */
 export async function markChatRead(u: User, ticketId: number) {
   await run("UPDATE notifications SET read_at = ? WHERE user_id = ? AND ticket_id = ? AND read_at IS NULL AND dedupe LIKE 'chat:%'", new Date().toISOString(), u.id, ticketId);
+}
+
+/* ---------- hapus ticket ---------- */
+/** Ticket hanya bisa dihapus selama masih di tahap 1 Request atau 2 Alignment: oleh Admin, CD, atau pembuatnya. */
+export function canDeleteTicket(u: User, t: Ticket) {
+  if (t.done || t.stage > 2 || !canView(u, t)) return false;
+  return u.role === 'admin' || u.role === 'cd' || t.requester_id === u.id;
+}
+/** Menghapus ticket beserta file, chat, riwayat, dan notifikasinya. Tidak bisa dibatalkan. */
+export async function deleteTicket(u: User, t: Ticket) {
+  if (!canDeleteTicket(u, t)) throw new Refused('Ticket hanya bisa dihapus di tahap Request atau Alignment, oleh Admin, CD, atau pembuatnya.');
+  const keys = (await all('SELECT path FROM files WHERE ticket_id = ?', t.id) as Row[]).map((f) => f.path).filter(Boolean);
+  // Syarat tahap diulang di SQL: kalau ticket baru saja dipindah orang lain, tidak ada yang terhapus.
+  const res = await run('DELETE FROM tickets WHERE id = ? AND done = 0 AND stage <= 2', t.id);
+  if (!res.changes) throw new Refused('Ticket sudah pindah tahap, jadi tidak dihapus.');
+  await batch([
+    ['DELETE FROM files WHERE ticket_id = ?', t.id],
+    ['DELETE FROM events WHERE ticket_id = ?', t.id],
+    ['DELETE FROM stage_log WHERE ticket_id = ?', t.id],
+    ['DELETE FROM notifications WHERE ticket_id = ?', t.id],
+  ]);
+  if (keys.length) await bucket().delete(keys);
 }
 
 /* ---------- file ---------- */

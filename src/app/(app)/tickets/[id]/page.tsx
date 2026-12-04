@@ -352,6 +352,16 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
                 {!t.done && t.stage_due ? <Pill tone={slaLate ? 'crit' : ''}>{slaLate ? 'Lewat SLA' : 'SLA tahap ini'}: {fmtDateTime(t.stage_due)}</Pill> : null}
               </div>
               <Actions u={u} t={t} files={files} />
+              {T.canDeleteTicket(u, t) ? (
+                <details className="more">
+                  <summary className="btn sm danger">Hapus ticket…</summary>
+                  <form action={A.deleteTicketAction} className="stack" style={{ marginTop: 10, gap: 8 }}>
+                    <Id t={t} />
+                    <div className="muted">Ticket #{t.id} beserta file, chat, dan riwayatnya akan dihapus permanen dan tidak bisa dikembalikan.</div>
+                    <div><button className="btn danger">Ya, hapus ticket ini</button></div>
+                  </form>
+                </details>
+              ) : null}
             </section>
 
             <section className="panel">

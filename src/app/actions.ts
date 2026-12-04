@@ -100,6 +100,21 @@ export async function updateTicketAction(fd: FormData) {
     await T.updateTicket(u, t, x);
   });
 }
+export async function deleteTicketAction(fd: FormData) {
+  const u = await requireUser();
+  const id = Number(fd.get('id'));
+  const t = await T.getTicket(id);
+  if (!t || !T.canView(u, t)) redirect('/board');
+  let err = '';
+  try {
+    await T.deleteTicket(u, t);
+  } catch (e) {
+    if (e instanceof T.Refused) err = e.message;
+    else throw e;
+  }
+  revalidatePath('/', 'layout');
+  redirect(err ? `/tickets/${id}?err=${encodeURIComponent(err)}` : `/board?deleted=${id}`);
+}
 /** Drag & drop di Board: tidak redirect, mengembalikan pesan error kalau ditolak. */
 export async function moveTicketAction(id: number, stage: number, picId: number | null): Promise<{ error?: string }> {
   const u = await requireUser();
