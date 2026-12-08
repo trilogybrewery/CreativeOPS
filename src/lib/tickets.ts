@@ -425,7 +425,8 @@ export async function deleteTicket(u: User, t: Ticket) {
 export function canUpload(u: User, t: Ticket, category: string) {
   if (u.role === 'viewer' || !canView(u, t) || t.done) return false;
   if (category === 'reference') return true;
-  const maker = t.pic_id === u.id || u.role === 'ad' || u.role === 'admin';
+  // PIC, AD, CD, dan Admin boleh mengisi preview dan file FA (upload atau link).
+  const maker = t.pic_id === u.id || u.role === 'ad' || u.role === 'cd' || u.role === 'admin';
   if (category === 'preview') return maker && (t.stage === 5 || t.stage === 6);
   if (category === 'fa') return maker && t.stage >= 6;
   return false;

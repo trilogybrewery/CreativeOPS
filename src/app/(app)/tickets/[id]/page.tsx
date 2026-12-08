@@ -197,7 +197,7 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
           <Pill tone={t.approve_brand_at ? 'good' : ''}>Brand: {t.approve_brand_at ? `approve ${fmtDateTime(t.approve_brand_at)}` : 'menunggu'}</Pill>
           <Pill tone={hasFa ? 'good' : 'warn'}>File FA: {hasFa ? 'ada' : 'belum ada'}</Pill>
         </div>
-        {both && !hasFa ? <div className="alert warn">Sudah di-approve dua pihak. Ticket lanjut otomatis begitu PIC atau AD meng-upload file FA.</div> : null}
+        {both && !hasFa ? <div className="alert warn">Sudah di-approve dua pihak. Ticket lanjut otomatis begitu PIC, AD, atau CD meng-upload file FA atau menempel link-nya di bagian File FA di bawah.</div> : null}
         <div className="row" style={{ alignItems: 'flex-start' }}>
           {isCD && !t.approve_cd_at ? <form method="post" action="/api/act/approveAction"><Id t={t} /><input type="hidden" name="side" value="cd" /><button className="btn pri">Approve sebagai CD</button></form> : null}
           {brand && !t.approve_brand_at ? <form method="post" action="/api/act/approveAction"><Id t={t} /><input type="hidden" name="side" value="brand" /><button className="btn pri">Approve sebagai Brand</button></form> : null}
@@ -296,7 +296,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
           <form method="post" action="/api/act/addLinkAction" className="row">
             <Id t={t} />
             <input type="hidden" name="category" value={category} />
-            <input className="field grow" style={{ width: 'auto' }} name="url" type="url" placeholder="atau tempel link (https://…)" aria-label="Link" required />
+            <input className="field grow" style={{ width: 'auto' }} name="url" type="url" placeholder={category === 'fa' ? 'atau tempel link file FA (https://… Drive, NAS, Canva)' : 'atau tempel link (https://…)'} aria-label="Link" required />
             <button className="btn sm">Tambah link</button>
           </form>
         </div>
