@@ -5,7 +5,7 @@ import { requireUser, User } from '@/lib/auth';
 import { all, get, run, Row } from '@/lib/db';
 import { ISSUES, PRIORITIES, RETURN_REASONS, SLA, STAGES, STAGE_COLORS, STAGE_OWNER_LABEL } from '@/lib/config';
 import * as T from '@/lib/tickets';
-import { CATEGORY_LABEL, fmtSize, kindOf } from '@/lib/files';
+import { CATEGORY_LABEL, PREVIEW_MAX_MB, canPreview, canThumb, fmtSize, kindOf } from '@/lib/files';
 import FilePreview from '@/components/FilePreview';
 import { daysLate, fmtDate, fmtDateTime, today } from '@/lib/time';
 import { Avatar, n1, Pill, StageTag, Topbar } from '@/components/ui';
@@ -229,7 +229,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
   const list = files.filter((f) => f.category === category);
   const can = T.canUpload(u, t, category);
   const hint: Record<string, string> = {
-    reference: 'Gambar, video, PDF, atau link (Canva, Instagram, Drive). Klik file untuk melihat penuh.',
+    reference: `Gambar, video, PDF, atau link (Canva, Instagram, Drive). Klik file untuk melihat penuh; file di atas ${PREVIEW_MAX_MB} MB hanya bisa diunduh.`,
     preview: 'Hasil untuk di-QC: image, PDF, atau video.',
     fa: 'File final: image, PDF, video, file mentah design (PSD, AI), atau 3D.',
   };
@@ -242,14 +242,16 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
       {list.length ? (
         <div className="files">
           {list.map((f) => {
-            const kind = f.url ? 'link' : kindOf(f.name);
+            const raw = f.url ? 'link' : kindOf(f.name);
+            // File besar tidak dipreview di halaman (hemat jatah server): hanya bisa diunduh.
+            const kind = raw !== 'link' && raw !== 'file' && !canPreview(f.size) ? 'file' : raw;
             const src = `/api/files/${f.id}`;
             return (
               <div key={f.id}>
                 <div className="file">
                   {kind === 'image' || kind === 'video' || kind === 'pdf' ? (
                     <FilePreview src={src} name={f.name} kind={kind} className="th">
-                      {kind === 'image' ? <img src={src} alt="" loading="lazy" /> : kind === 'video' ? <><video src={`${src}#t=0.1`} preload="metadata" muted playsInline /><i className="pv-play">▶</i></> : 'PDF'}
+                      {kind === 'image' ? (canThumb(f.size) ? <img src={src} alt="" loading="lazy" /> : 'FOTO') : kind === 'video' ? <i className="pv-play">▶</i> : 'PDF'}
                     </FilePreview>
                   ) : (
                     <span className="th">{kind === 'link' ? 'LINK' : (f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5)}</span>

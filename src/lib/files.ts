@@ -66,3 +66,14 @@ export function fmtSize(n: number) {
 }
 /** Batas ukuran upload. Cloudflare membatasi body request 100 MB, jadi tidak bisa lebih dari itu. */
 export const MAX_UPLOAD_MB = Math.min(Number(process.env.MAX_UPLOAD_MB) || 95, 95);
+
+/*
+ * File dikirim ke browser lewat Worker, dan file besar menghabiskan jatah CPU Cloudflare free plan.
+ * Karena itu thumbnail hanya dimuat otomatis untuk gambar kecil, dan preview di dalam halaman
+ * hanya untuk file sampai PREVIEW_MAX_MB; di atas itu file hanya bisa diunduh.
+ */
+export const THUMB_MAX_MB = 2;
+export const PREVIEW_MAX_MB = 10;
+const MB = 1024 * 1024;
+export const canThumb = (size: number) => size > 0 && size <= THUMB_MAX_MB * MB;
+export const canPreview = (size: number) => size > 0 && size <= PREVIEW_MAX_MB * MB;
