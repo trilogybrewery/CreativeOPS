@@ -9,11 +9,16 @@ import BoardDnd from '@/components/BoardDnd';
 
 export const metadata = { title: 'Board' };
 
+/** Berapa hari ticket yang sudah selesai tetap tampil di kolom 8. Output & Publish. */
+const DONE_DAYS = 7;
+
 function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean }) {
   const slaLate = t.stage_due && t.stage_due < nowIso;
   const late = t.deadline && t.deadline < today();
+  // Ticket selesai tetap tampil di kolom 8 selama seminggu: tidak bisa digeser dan tanpa SLA.
+  const live = !t.done;
   return (
-    <Link prefetch={false} className="tk" href={`/tickets/${t.id}`} data-tid={t.id} data-stage={t.stage} data-pic={t.pic_id ?? ''} draggable={drag || undefined}>
+    <Link prefetch={false} className={'tk' + (live ? '' : ' tk-done')} href={`/tickets/${t.id}`} {...(live ? { 'data-tid': t.id, 'data-stage': t.stage, 'data-pic': t.pic_id ?? '', draggable: drag || undefined } : { draggable: false })}>
       <div className="tk-t">
         <span className="tk-id">#{t.id}</span> {t.title}
       </div>
@@ -27,7 +32,7 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
         {t.urgent === 'approved' ? <Pill tone="warn">Urgent</Pill> : null}
         {t.returned ? <Pill tone="warn">Dikembalikan</Pill> : null}
         {t.rev_count ? <span className="tag">revisi {t.rev_count}×</span> : null}
-        {t.stage === 7 ? (
+        {live && t.stage === 7 ? (
           <span className="tag">
             CD {t.approve_cd_at ? '✓' : '…'} · Brand {t.approve_brand_at ? '✓' : '…'}
           </span>
@@ -35,7 +40,9 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
       </div>
       <div className="tk-f">
         <div className="tk-m">
-          {t.stage_due ? (
+          {!live ? (
+            <Pill tone="good">Selesai {t.done_at ? fmtDate(t.done_at) : ''}</Pill>
+          ) : t.stage_due ? (
             <Pill tone={slaLate ? 'crit' : ''}>{slaLate ? 'Lewat SLA ' : 'SLA '}{fmtDateTime(t.stage_due)}</Pill>
           ) : t.deadline ? (
             <Pill tone={late ? 'crit' : ''}>{late ? `Telat ${daysLate(t.deadline)} hari` : `Deadline ${fmtDate(t.deadline)}`}</Pill>
@@ -53,12 +60,19 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const u = await requireUser();
   const { q = '', deleted = '' } = await searchParams;
   const like = `%${q.trim()}%`;
-  const tickets = await listTickets(u, q.trim() ? 'AND t.done = 0 AND (t.title LIKE ? OR t.brief LIKE ? OR t.project LIKE ?)' : 'AND t.done = 0', q.trim() ? [like, like, like] : []);
-  tickets.sort((a, b) => ((a.stage_due || a.deadline || '9') < (b.stage_due || b.deadline || '9') ? -1 : 1));
   const nowIso = new Date().toISOString();
+  // Ticket yang masih berjalan, ditambah yang selesai dalam DONE_DAYS hari terakhir (tampil di kolom 8).
+  const doneSince = new Date(Date.now() - DONE_DAYS * 86400000).toISOString();
+  const shown = '(t.done = 0 OR (t.done = 1 AND t.done_at >= ?))';
+  const tickets = await listTickets(u, q.trim() ? `AND ${shown} AND (t.title LIKE ? OR t.brief LIKE ? OR t.project LIKE ?)` : `AND ${shown}`, q.trim() ? [doneSince, like, like, like] : [doneSince]);
+  tickets.sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1; // yang selesai di bawah
+    if (a.done) return (a.done_at || '') > (b.done_at || '') ? -1 : 1; // selesai terbaru dulu
+    return (a.stage_due || a.deadline || '9') < (b.stage_due || b.deadline || '9') ? -1 : 1;
+  });
   const canDrag = u.role !== 'viewer';
   const types = await typesMap();
-  const lanes = seesAll(u) ? (await producers()).filter((p) => p.active || tickets.some((t) => t.stage === 5 && t.pic_id === p.id)) : [];
+  const lanes = seesAll(u) ? (await producers()).filter((p) => p.active || tickets.some((t) => !t.done && t.stage === 5 && t.pic_id === p.id)) : [];
   const doneCount = (await get('SELECT COUNT(*) AS n FROM tickets WHERE done = 1') as Row).n;
 
   return (
@@ -75,7 +89,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         <div className="board">
           {STAGES.map((name, i) => {
             const stage = i + 1;
-            const list = tickets.filter((t) => t.stage === stage);
+            const list = tickets.filter((t) => (t.done ? 8 : t.stage) === stage);
             const head = (
               <>
                 <div className="col-h">
@@ -124,7 +138,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
                 {head}
                 {list.length ? list.map((t) => <Card key={t.id} t={t} nowIso={nowIso} drag={canDrag} />) : <div className="empty">Kosong</div>}
                 {stage === 8 && seesAll(u) ? (
-                  <Link prefetch={false} className="small link" href="/tracker?status=done">{doneCount} ticket selesai ada di Tracker</Link>
+                  <div className="small muted">
+                    Ticket selesai tampil di sini {DONE_DAYS} hari. <Link prefetch={false} className="link" href="/tracker?status=done">Semua {doneCount} ticket selesai ada di Tracker</Link>
+                  </div>
                 ) : null}
               </section>
             );

@@ -246,3 +246,7 @@ tr.bd-total td { background: var(--side); }
 .pv-bar .btn { background: #fff; color: #1f2328; border-color: #fff; }
 .pv-body img, .pv-body video { max-height: calc(100dvh - 76px); }
 .pv-body video { width: min(100%, 1100px); height: auto; background: #000; }
+
+/* Board: ticket yang sudah selesai, masih tampil di kolom 8 selama seminggu */
+.tk-done { opacity: .72; }
+.tk-done:hover { opacity: 1; }
