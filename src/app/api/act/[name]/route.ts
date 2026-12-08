@@ -33,6 +33,21 @@ function sameOrigin(req: NextRequest) {
   }
 }
 
+/** Error tak terduga: tampilkan pesannya, supaya bisa dilaporkan apa adanya (bukan hanya "Internal Server Error"). */
+function failPage(name: string, e: unknown) {
+  console.error('[act]', name, e);
+  const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+  const msg = esc(String((e as Error)?.message || e).slice(0, 600));
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gagal</title>
+<body style="font: 15px/1.5 system-ui, sans-serif; max-width: 620px; margin: 48px auto; padding: 0 16px">
+<h2>Aksi tidak berhasil</h2>
+<p>Server gagal menjalankan <b>${esc(name)}</b>. Perubahanmu mungkin belum tersimpan: kembali, muat ulang, lalu cek dulu sebelum mengulang.</p>
+<pre style="white-space: pre-wrap; background: #f3f3f3; color: #111; padding: 12px; border-radius: 8px">${msg}</pre>
+<p style="color: #666">${new Date().toISOString()}</p>
+<p><a href="javascript:history.back()">← Kembali</a></p></body>`;
+  return new Response(html, { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
 export async function POST(req: NextRequest, ctx: { params: Promise<{ name: string }> }) {
   if (!sameOrigin(req)) return new Response('Forbidden', { status: 403 });
   const { name } = await ctx.params;
@@ -44,7 +59,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ name: stri
   } catch (e) {
     const to = redirectTarget(e);
     if (to) return go(to);
-    throw e;
+    return failPage(name, e);
   }
   // Action tanpa redirect: kembali ke halaman asal form.
   let back = '/board';

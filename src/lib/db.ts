@@ -9,7 +9,7 @@ import { BREAKDOWN_SEED, PRE_SEED } from './config';
 export type Row = Record<string, any>;
 type Bind = string | number | null | undefined | boolean;
 
-function env() {
+export function env() {
   return getCloudflareContext().env as unknown as { DB: D1Database; FILES: R2Bucket };
 }
 /** Bucket R2 tempat file ticket disimpan. */
@@ -24,7 +24,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '2';
+const SCHEMA_VERSION = '3';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS tickets(
 CREATE INDEX IF NOT EXISTS tickets_stage ON tickets(stage, done);
 CREATE INDEX IF NOT EXISTS tickets_pic ON tickets(pic_id);
 CREATE INDEX IF NOT EXISTS tickets_deadline ON tickets(deadline);
+CREATE INDEX IF NOT EXISTS tickets_done ON tickets(done, stage);
 CREATE TABLE IF NOT EXISTS stage_log(
   id INTEGER PRIMARY KEY, ticket_id INTEGER NOT NULL, stage INTEGER NOT NULL,
   entered_at TEXT NOT NULL, due_at TEXT, left_at TEXT, forward INTEGER);
