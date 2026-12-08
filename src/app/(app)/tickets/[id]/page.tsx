@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import TicketChat, { ChatMsg } from '@/components/TicketChat';
 import { notFound } from 'next/navigation';
-import * as A from '../../../actions';
 import { requireUser, User } from '@/lib/auth';
 import { all, get, run, Row } from '@/lib/db';
 import { ISSUES, PRIORITIES, RETURN_REASONS, SLA, STAGES, STAGE_COLORS, STAGE_OWNER_LABEL } from '@/lib/config';
@@ -23,7 +22,7 @@ function ReturnForm({ t }: { t: Row }) {
   return (
     <details className="more">
       <summary className="btn">Kembalikan ke requester…</summary>
-      <form action={A.returnAction} className="stack" style={{ marginTop: 10, gap: 8 }}>
+      <form method="post" action="/api/act/returnAction" className="stack" style={{ marginTop: 10, gap: 8 }}>
         <Id t={t} />
         {RETURN_REASONS.map((r) => (
           <label className="row" key={r}>
@@ -40,7 +39,7 @@ function ReviseForm({ t }: { t: Row }) {
   return (
     <details className="more">
       <summary className="btn danger">Minta revisi…</summary>
-      <form action={A.reviseAction} className="stack" style={{ marginTop: 10, gap: 8 }}>
+      <form method="post" action="/api/act/reviseAction" className="stack" style={{ marginTop: 10, gap: 8 }}>
         <Id t={t} />
         {Object.entries(ISSUES).map(([k, v], i) => (
           <label className="row" key={k} style={{ alignItems: 'flex-start' }}>
@@ -62,7 +61,7 @@ async function SetupForm({ t, go }: { t: Row; go: boolean }) {
   const exp: Record<number, number> = {};
   if (t.type) for (const r of await all('SELECT pic_id, COUNT(*) AS n FROM tickets WHERE type = ? GROUP BY pic_id', t.type) as Row[]) exp[r.pic_id] = r.n;
   return (
-    <form action={A.setupAction} className="form">
+    <form method="post" action="/api/act/setupAction" className="form">
       <Id t={t} />
       <input type="hidden" name="go" value={go ? '1' : '0'} />
       <label className="f full">
@@ -120,7 +119,7 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
         <div className="stack">
           <div className="alert warn"><b>Dikembalikan ke requester.</b> Alasan: {t.return_reason}</div>
           {canResubmit ? (
-            <form action={A.resubmitAction} className="row">
+            <form method="post" action="/api/act/resubmitAction" className="row">
               <Id t={t} />
               <button className="btn pri">Kirim ulang ke CD</button>
               <span className="small muted">Lengkapi brief di bawah dulu, lalu kirim ulang.</span>
@@ -135,8 +134,8 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
           <div className="alert crit"><b>Request urgent.</b> Masuk setelah batas Kamis 15.00 dan minta diproses minggu ini.</div>
           {isCD ? (
             <div className="row">
-              <form action={A.urgentAction}><Id t={t} /><input type="hidden" name="decision" value="approve" /><button className="btn pri">Approve urgent</button></form>
-              <form action={A.urgentAction}><Id t={t} /><input type="hidden" name="decision" value="reject" /><button className="btn">Tolak, masuk minggu depan</button></form>
+              <form method="post" action="/api/act/urgentAction"><Id t={t} /><input type="hidden" name="decision" value="approve" /><button className="btn pri">Approve urgent</button></form>
+              <form method="post" action="/api/act/urgentAction"><Id t={t} /><input type="hidden" name="decision" value="reject" /><button className="btn">Tolak, masuk minggu depan</button></form>
             </div>
           ) : wait('keputusan CD')}
         </div>
@@ -145,7 +144,7 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
     if (!holds) return wait(`${owner} meneruskan request ini`);
     return (
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <form action={A.advanceAction}><Id t={t} /><button className="btn pri">Terima → Alignment</button></form>
+        <form method="post" action="/api/act/advanceAction"><Id t={t} /><button className="btn pri">Terima → Alignment</button></form>
         {u.role !== 'requester' ? <ReturnForm t={t} /> : null}
       </div>
     );
@@ -154,8 +153,8 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
     if (!holds) return wait(`${owner} menyelesaikan ${t.stage === 2 ? 'Alignment' : 'Creative Brief'}`);
     return (
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <form action={A.advanceAction}><Id t={t} /><button className="btn pri">{t.stage === 2 ? 'Lanjut → Creative Brief' : 'Assign ke Production Setup →'}</button></form>
-        {t.stage === 3 ? <form action={A.backToAlignmentAction}><Id t={t} /><button className="btn">← Balik ke Alignment</button></form> : null}
+        <form method="post" action="/api/act/advanceAction"><Id t={t} /><button className="btn pri">{t.stage === 2 ? 'Lanjut → Creative Brief' : 'Assign ke Production Setup →'}</button></form>
+        {t.stage === 3 ? <form method="post" action="/api/act/backToAlignmentAction"><Id t={t} /><button className="btn">← Balik ke Alignment</button></form> : null}
         {u.role !== 'requester' ? <ReturnForm t={t} /> : null}
       </div>
     );
@@ -166,7 +165,7 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
     return (
       <div className="stack">
         {t.rev_count ? <div className="alert warn">Revisi ke-{t.rev_count}. Upload hasil revisi di bagian Preview hasil, lalu submit lagi.</div> : null}
-        <form action={A.submitQCAction} className="row">
+        <form method="post" action="/api/act/submitQCAction" className="row">
           <Id t={t} />
           <button className="btn pri" disabled={!hasPreview}>Submit ke QC →</button>
           <span className="small muted">{hasPreview ? 'AD langsung dapat notifikasi.' : 'Upload dulu preview hasilnya di bagian Preview hasil.'}</span>
@@ -184,7 +183,7 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
     if (!T.canQC(u)) return wait(`QC dari AD + CD (maksimal ${SLA.qcWorkHours} jam kerja)`);
     return (
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <form action={A.qcPassAction}><Id t={t} /><button className="btn pri">Lolos QC → Final Approval</button></form>
+        <form method="post" action="/api/act/qcPassAction"><Id t={t} /><button className="btn pri">Lolos QC → Final Approval</button></form>
         <ReviseForm t={t} />
       </div>
     );
@@ -200,8 +199,8 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
         </div>
         {both && !hasFa ? <div className="alert warn">Sudah di-approve dua pihak. Ticket lanjut otomatis begitu PIC atau AD meng-upload file FA.</div> : null}
         <div className="row" style={{ alignItems: 'flex-start' }}>
-          {isCD && !t.approve_cd_at ? <form action={A.approveAction}><Id t={t} /><input type="hidden" name="side" value="cd" /><button className="btn pri">Approve sebagai CD</button></form> : null}
-          {brand && !t.approve_brand_at ? <form action={A.approveAction}><Id t={t} /><input type="hidden" name="side" value="brand" /><button className="btn pri">Approve sebagai Brand</button></form> : null}
+          {isCD && !t.approve_cd_at ? <form method="post" action="/api/act/approveAction"><Id t={t} /><input type="hidden" name="side" value="cd" /><button className="btn pri">Approve sebagai CD</button></form> : null}
+          {brand && !t.approve_brand_at ? <form method="post" action="/api/act/approveAction"><Id t={t} /><input type="hidden" name="side" value="brand" /><button className="btn pri">Approve sebagai Brand</button></form> : null}
           {isCD || brand ? <ReviseForm t={t} /> : null}
         </div>
         {!isCD && !brand ? wait('approval CD dan Brand') : null}
@@ -212,12 +211,12 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
   if (!brand && !isCD) return wait('Brand mem-publish');
   return (
     <div className="stack">
-      <form action={A.publishDateAction} className="row">
+      <form method="post" action="/api/act/publishDateAction" className="row">
         <Id t={t} />
         <label className="row small muted">Jadwal publish <input className="field" style={{ width: 'auto' }} type="date" name="date" defaultValue={t.publish_date || ''} required /></label>
         <button className="btn sm">Simpan jadwal</button>
       </form>
-      <form action={A.publishAction} className="row">
+      <form method="post" action="/api/act/publishAction" className="row">
         <Id t={t} />
         <label className="row small muted">Jumlah aktual <input className="field num" style={{ width: 90 }} type="number" name="actual" min={0} step={1} defaultValue={t.qty} /></label>
         <button className="btn pri">Tandai selesai / published</button>
@@ -269,7 +268,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
                   </div>
                   {!f.url ? <a className="btn sm" href={`${src}?dl=1`}>Unduh</a> : null}
                   {T.canDeleteFile(u, t, f) ? (
-                    <form action={A.deleteFileAction}>
+                    <form method="post" action="/api/act/deleteFileAction">
                       <Id t={t} />
                       <input type="hidden" name="file" value={f.id} />
                       <button className="btn sm danger">Hapus</button>
@@ -292,7 +291,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
             accept={category === 'reference' ? 'image/*,video/*,application/pdf' : category === 'preview' ? 'image/*,video/*,application/pdf' : undefined}
             primary={category !== 'reference'}
           />
-          <form action={A.addLinkAction} className="row">
+          <form method="post" action="/api/act/addLinkAction" className="row">
             <Id t={t} />
             <input type="hidden" name="category" value={category} />
             <input className="field grow" style={{ width: 'auto' }} name="url" type="url" placeholder="atau tempel link (https://…)" aria-label="Link" required />
@@ -330,7 +329,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   return (
     <>
       <Topbar title={`#${t.id} ${t.title}`}>
-        <Link className="btn" href="/board">← Board</Link>
+        <Link prefetch={false} className="btn" href="/board">← Board</Link>
       </Topbar>
       <div className="content">
         {sp.err ? <div className="alert crit">{sp.err}</div> : null}
@@ -355,7 +354,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               {T.canDeleteTicket(u, t) ? (
                 <details className="more">
                   <summary className="btn sm danger">Hapus ticket…</summary>
-                  <form action={A.deleteTicketAction} className="stack" style={{ marginTop: 10, gap: 8 }}>
+                  <form method="post" action="/api/act/deleteTicketAction" className="stack" style={{ marginTop: 10, gap: 8 }}>
                     <Id t={t} />
                     <div className="muted">Ticket #{t.id} beserta file, chat, dan riwayatnya akan dihapus permanen dan tidak bisa dikembalikan.</div>
                     <div><button className="btn danger">Ya, hapus ticket ini</button></div>
@@ -372,7 +371,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               {canEdit ? (
                 <details className="more">
                   <summary className="btn sm">Edit brief & detail…</summary>
-                  <form action={A.updateTicketAction} className="form" style={{ marginTop: 12 }}>
+                  <form method="post" action="/api/act/updateTicketAction" className="form" style={{ marginTop: 12 }}>
                     <Id t={t} />
                     <label className="f full">Judul<input className="field" name="title" defaultValue={t.title} required maxLength={140} /></label>
                     <label className="f full">Brief<textarea className="field" name="brief" defaultValue={t.brief} style={{ minHeight: 140 }} /></label>

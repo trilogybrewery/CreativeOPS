@@ -65,7 +65,7 @@ export default async function TrackerPage({ searchParams }: { searchParams: Prom
             {STAGES.map((s, i) => <option key={s} value={i + 1}>{i + 1}. {s}</option>)}
           </select>
           <button className="btn">Terapkan</button>
-          <Link className="btn" href="/tracker">Reset</Link>
+          <Link prefetch={false} className="btn" href="/tracker">Reset</Link>
         </form>
         <div className="small muted num">{list.length} ticket{list.length === 600 ? ' (dibatasi 600, persempit filternya)' : ''} · {n1(totalHours)} jam produksi</div>
         <div className="tw">
@@ -80,7 +80,7 @@ export default async function TrackerPage({ searchParams }: { searchParams: Prom
                   <td className="num">{fmtDate(t.deadline)}</td>
                   <td>{t.division}</td>
                   <td>{t.project || <span className="muted">—</span>}</td>
-                  <td><Link className="link clamp" href={`/tickets/${t.id}`}>{t.title}</Link></td>
+                  <td><Link prefetch={false} className="link clamp" href={`/tickets/${t.id}`}>{t.title}</Link></td>
                   <td>{t.type || '—'}</td>
                   <td className="r num">{n1(t.qty)}</td>
                   <td className="r num">{t.actual_qty == null ? '—' : n1(t.actual_qty)}</td>

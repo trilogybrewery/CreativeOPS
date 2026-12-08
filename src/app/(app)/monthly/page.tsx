@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { mergeProjectAction, saveNotesAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
 import { availableMonths, monthlyReport, pickMonth } from '@/lib/reports';
 import { projectNames, seesReports } from '@/lib/tickets';
@@ -53,7 +52,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
           {canWrite && names.length > 1 ? (
             <details className="more">
               <summary className="btn sm">Gabungkan nama project yang dobel…</summary>
-              <form action={mergeProjectAction} className="row" style={{ marginTop: 10 }}>
+              <form method="post" action="/api/act/mergeProjectAction" className="row" style={{ marginTop: 10 }}>
                 <select className="field" style={{ width: 'auto' }} name="from" required aria-label="Nama yang dihapus">{names.map((n) => <option key={n}>{n}</option>)}</select>
                 <span className="muted">digabung ke</span>
                 <select className="field" style={{ width: 'auto' }} name="to" required aria-label="Nama yang dipertahankan">{names.map((n) => <option key={n}>{n}</option>)}</select>
@@ -87,7 +86,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
           </section>
           <section className="panel">
             <h3>CD monthly review &amp; next actions</h3>
-            <form action={saveNotesAction} className="stack">
+            <form method="post" action="/api/act/saveNotesAction" className="stack">
               <input type="hidden" name="period" value={ym} />
               <label className="f">Key decisions<textarea className="field" name="decisions" defaultValue={r.notes.decisions || ''} placeholder="Arah kreatif / prioritas yang ditetapkan" disabled={!canWrite} /></label>
               <label className="f">Risiko / blocker<textarea className="field" name="risks" defaultValue={r.notes.risks || ''} placeholder="Proyek tertahan, perubahan brief, atau resource" disabled={!canWrite} /></label>

@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { changePasswordAction, logoutAction } from '../actions';
 import { LOGIN_REQUIRED, requireUser } from '@/lib/auth';
 import { all, get, run, Row } from '@/lib/db';
 import { canCreate, seesReports } from '@/lib/tickets';
@@ -16,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (u.must_change) {
     return (
       <main className="login">
-        <form className="panel" action={changePasswordAction}>
+        <form className="panel" method="post" action="/api/act/changePasswordAction">
           <h1>Ganti password dulu</h1>
           <p className="muted">Halo {u.name}. Password awal harus diganti sebelum lanjut. Minimal 8 karakter dan berbeda dari password awal.</p>
           <label className="f">
@@ -59,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
         {canCreate(u) ? (
-          <Link className="btn pri block" href="/tickets/new">
+          <Link prefetch={false} className="btn pri block" href="/tickets/new">
             + Ticket baru
           </Link>
         ) : null}
@@ -70,7 +69,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <b>{u.name}</b>
             <span>{ROLES[u.role]}{u.division ? ` · ${u.division}` : ''}</span>
           </div>
-          <form action={logoutAction}>
+          <form method="post" action="/api/act/logoutAction">
             <button className="btn sm" title={LOGIN_REQUIRED ? 'Keluar' : 'Ganti akun'}>{LOGIN_REQUIRED ? 'Keluar' : 'Ganti akun'}</button>
           </form>
         </div>

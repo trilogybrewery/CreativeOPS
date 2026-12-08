@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { loginAction, switchUserAction } from '../actions';
 import { currentUser, LOGIN_REQUIRED } from '@/lib/auth';
 import { APP_NAME, ROLES } from '@/lib/config';
 import { all, get, run, Row } from '@/lib/db';
@@ -12,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { e } = await searchParams;
   return (
     <main className="login">
-      <form className="panel" action={loginAction}>
+      <form className="panel" action="/api/login" method="post">
         <div className="ws" style={{ padding: 0 }}>
           <div className="ws-logo">CO</div>
           <div>
@@ -52,7 +51,7 @@ async function PickUser() {
         </div>
         <p className="muted">Mode tanpa login. Pilih akun untuk masuk.</p>
         {users.map((u) => (
-          <form key={u.username} action={switchUserAction}>
+          <form key={u.username} method="post" action="/api/act/switchUserAction">
             <input type="hidden" name="username" value={u.username} />
             <button className={'btn block' + (me?.username === u.username ? ' pri' : '')}>
               {u.name} · {ROLES[u.role] ?? u.role}

@@ -69,7 +69,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 })}
               </svg>
             </div>
-            <Link className="small link" href={`/weekly?m=${ym}`}>Lihat tabel lengkap di Weekly AD</Link>
+            <Link prefetch={false} className="small link" href={`/weekly?m=${ym}`}>Lihat tabel lengkap di Weekly AD</Link>
           </section>
           <section className="panel">
             <div className="panel-h"><h3>Jam produksi per orang</h3><span className="small muted">garis hitam = ideal {n1(ideal)} jam ({d.workdays} hari kerja × 7,2 jam)</span></div>
@@ -90,7 +90,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <div className="panel-h"><h3>Posisi ticket di workflow</h3><span className="small muted">yang masih berjalan, semua periode</span></div>
           <div className="pipe">
             {d.pipeline.map((p, i) => (
-              <Link key={p.name} href={`/tracker?stage=${i + 1}`} style={{ borderTopColor: STAGE_COLORS[i] }}>
+              <Link prefetch={false} key={p.name} href={`/tracker?stage=${i + 1}`} style={{ borderTopColor: STAGE_COLORS[i] }}>
                 <b className="num">{p.n}</b><span>{i + 1}. {p.name}</span>
               </Link>
             ))}
@@ -102,13 +102,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <ul className="plain">
               {d.late.slice(0, 10).map((t) => (
                 <li key={t.id}>
-                  <span><Link className="link" href={`/tickets/${t.id}`}>#{t.id} {t.title}</Link><br /><span className="small muted">{t.pic_name || 'belum ada PIC'} · deadline {fmtDate(t.deadline)}</span></span>
+                  <span><Link prefetch={false} className="link" href={`/tickets/${t.id}`}>#{t.id} {t.title}</Link><br /><span className="small muted">{t.pic_name || 'belum ada PIC'} · deadline {fmtDate(t.deadline)}</span></span>
                   <Pill tone="crit">telat {daysLate(t.deadline)} hari</Pill>
                 </li>
               ))}
             </ul>
           ) : <div className="empty">Tidak ada ticket yang telat.</div>}
-          {d.late.length > 10 ? <Link className="small link" href="/tracker?status=late">Lihat semua {d.late.length}</Link> : null}
+          {d.late.length > 10 ? <Link prefetch={false} className="small link" href="/tracker?status=late">Lihat semua {d.late.length}</Link> : null}
         </section>
       </div>
     </>

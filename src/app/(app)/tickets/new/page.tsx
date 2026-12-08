@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { createTicketAction } from '../../../actions';
 import { requireUser } from '@/lib/auth';
 import { DIVISIONS, PRIORITIES } from '@/lib/config';
 import { canCreate, projectNames, typesMap } from '@/lib/tickets';
@@ -22,7 +21,7 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
     <>
       <Topbar title="Ticket baru" desc="Tahap 1 (Request). Setelah dikirim, ticket masuk ke CD untuk Alignment." />
       <div className="content">
-        <form className="panel" action={createTicketAction} style={{ maxWidth: 760 }}>
+        <form className="panel" method="post" action="/api/act/createTicketAction" style={{ maxWidth: 760 }}>
           {err ? <div className="alert crit">{err}</div> : null}
           {late ? (
             <div className="alert warn stack" style={{ gap: 8 }}>

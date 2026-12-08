@@ -57,7 +57,7 @@ export default function NavLinks({ items, unread }: { items: Item[]; unread: num
         const active = path === it.href || (it.href !== '/' && path.startsWith(it.href + '/'));
         return [
           head,
-          <Link key={it.href} href={it.href} aria-current={active ? 'page' : undefined}>
+          <Link prefetch={false} key={it.href} href={it.href} aria-current={active ? 'page' : undefined}>
             <span>{it.label}</span>
             {it.href === '/notifications' && count > 0 ? <span className="badge">{count > 99 ? '99+' : count}</span> : null}
           </Link>,

@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { mergeProjectAction, resetPasswordAction, saveBreakdownAction, saveTypeAction, saveUserAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
 import { all, get, run, Row } from '@/lib/db';
 import { BREAKDOWN_CATEGORIES, DIVISIONS, PRE_CATEGORIES, PRE_COLORS, ROLES, STP_UNITS } from '@/lib/config';
@@ -63,13 +62,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <UserFields x={x} f={`u${x.id}`} />
                     <td><label className="row small" style={{ flexWrap: 'nowrap' }}><input form={`u${x.id}`} type="checkbox" name="active" defaultChecked={!!x.active} /> aktif</label></td>
                     <td>
-                      <form id={`u${x.id}`} action={saveUserAction}>
+                      <form id={`u${x.id}`} method="post" action="/api/act/saveUserAction">
                         <input type="hidden" name="uid" value={x.id} />
                         <button className="btn sm">Simpan</button>
                       </form>
                     </td>
                     <td>
-                      <form action={resetPasswordAction} className="row" style={{ flexWrap: 'nowrap' }}>
+                      <form method="post" action="/api/act/resetPasswordAction" className="row" style={{ flexWrap: 'nowrap' }}>
                         <input type="hidden" name="uid" value={x.id} />
                         <input className="field" style={{ width: 150 }} name="password" type="text" minLength={8} placeholder="password sementara" aria-label={`Password sementara untuk ${x.name}`} required />
                         <button className="btn sm">Reset</button>
@@ -84,7 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <div className="tw"><table><tbody><tr>
             <UserFields f="unew" />
             <td><input form="unew" className="field" style={{ width: 160 }} name="password" type="text" minLength={8} placeholder="password awal" aria-label="Password awal" required /></td>
-            <td><form id="unew" action={saveUserAction}><button className="btn pri sm">Tambah</button></form></td>
+            <td><form id="unew" method="post" action="/api/act/saveUserAction"><button className="btn pri sm">Tambah</button></form></td>
           </tr></tbody></table></div>
         </section>
         <section className="panel">
@@ -101,14 +100,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     <td className="r num">{hrs(x.base_hours)}</td>
                     <td className="r"><input form={`t${i}`} className="field num" style={{ width: 90 }} name="rev_min" type="number" step="1" min="0" defaultValue={Math.round(x.rev_hours * 60)} aria-label="Revisi (menit per round)" /></td>
                     <td className="r num" title={`${Math.round((x.base_hours + x.rev_hours) * 60)} menit`}><b>{Math.round(x.base_hours + x.rev_hours)}</b></td>
-                    <td><form id={`t${i}`} action={saveTypeAction}><input type="hidden" name="name" value={x.name} /><button className="btn sm">Simpan</button></form></td>
+                    <td><form id={`t${i}`} method="post" action="/api/act/saveTypeAction"><input type="hidden" name="name" value={x.name} /><button className="btn sm">Simpan</button></form></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <h3>Tambah production type</h3>
-          <form action={saveTypeAction} className="row">
+          <form method="post" action="/api/act/saveTypeAction" className="row">
             <input className="field" style={{ width: 220 }} name="name" placeholder="Nama, mis. Motion Easy" required aria-label="Nama type" />
             <select className="field" style={{ width: 'auto' }} name="track" aria-label="Track"><option>Production</option><option>Craft</option></select>
             <input className="field num" style={{ width: 150 }} name="base_min" type="number" step="1" min="1" placeholder="durasi (menit)" required aria-label="Durasi (menit)" />
@@ -151,7 +150,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </section>
         <section className="panel">
           <div className="panel-h"><h3>Gabungkan nama project</h3><span className="small muted">Karena nama project diketik bebas, ejaan yang dobel bisa disatukan di sini.</span></div>
-          <form action={mergeProjectAction} className="row">
+          <form method="post" action="/api/act/mergeProjectAction" className="row">
             <select className="field" style={{ width: 'auto' }} name="from" required aria-label="Nama yang dihapus">{names.map((n) => <option key={n}>{n}</option>)}</select>
             <span className="muted">digabung ke</span>
             <select className="field" style={{ width: 'auto' }} name="to" required aria-label="Nama yang dipertahankan">{names.map((n) => <option key={n}>{n}</option>)}</select>
@@ -181,11 +180,11 @@ function BdTable({ c, title, rows, first, cols, totalLabel, totalNote, addLabel 
               <td className="r"><input form={`b${r.id}`} className="field num" style={{ width: 64 }} name="easy" type="number" min="0" step="1" defaultValue={r.easy_min} aria-label={`${r.stage} ${cols[0]} (menit)`} /></td>
               <td className="r"><input form={`b${r.id}`} className="field num" style={{ width: 64 }} name="hard" type="number" min="0" step="1" defaultValue={r.hard_min} aria-label={`${r.stage} ${cols[1]} (menit)`} /></td>
               <td className="r" style={{ whiteSpace: 'nowrap' }}>
-                <form id={`b${r.id}`} action={saveBreakdownAction} style={{ display: 'inline' }}>
+                <form id={`b${r.id}`} method="post" action="/api/act/saveBreakdownAction" style={{ display: 'inline' }}>
                   <input type="hidden" name="id" value={r.id} /><input type="hidden" name="category" value={c.key} />
                   <button className="btn sm">Simpan</button>
                 </form>{' '}
-                <form action={saveBreakdownAction} style={{ display: 'inline' }}>
+                <form method="post" action="/api/act/saveBreakdownAction" style={{ display: 'inline' }}>
                   <input type="hidden" name="id" value={r.id} /><input type="hidden" name="category" value={c.key} /><input type="hidden" name="delete" value="1" />
                   <button className="btn sm" title={`Hapus tahap ${r.stage}`} aria-label={`Hapus tahap ${r.stage}`}>Hapus</button>
                 </form>
@@ -202,7 +201,7 @@ function BdTable({ c, title, rows, first, cols, totalLabel, totalNote, addLabel 
             <td><input form={`bn-${c.key}`} className="field" name="stage" placeholder={addLabel} required aria-label={`Tahap baru ${title}`} /></td>
             <td className="r"><input form={`bn-${c.key}`} className="field num" style={{ width: 64 }} name="easy" type="number" min="0" step="1" placeholder="0" required aria-label={`${cols[0]} (menit)`} /></td>
             <td className="r"><input form={`bn-${c.key}`} className="field num" style={{ width: 64 }} name="hard" type="number" min="0" step="1" placeholder="0" required aria-label={`${cols[1]} (menit)`} /></td>
-            <td className="r"><form id={`bn-${c.key}`} action={saveBreakdownAction}><input type="hidden" name="category" value={c.key} /><button className="btn pri sm">Tambah</button></form></td>
+            <td className="r"><form id={`bn-${c.key}`} method="post" action="/api/act/saveBreakdownAction"><input type="hidden" name="category" value={c.key} /><button className="btn pri sm">Tambah</button></form></td>
           </tr>
         </tbody>
       </table>

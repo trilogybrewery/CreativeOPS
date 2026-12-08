@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { batch, bucket, get, run, hashPassword, verifyPassword, Row } from '@/lib/db';
-import { createSession, destroySession, LOGIN_REQUIRED, loginBlocked, loginFailed, loginOk, requireUser, setActingUser, User } from '@/lib/auth';
+import { destroySession, LOGIN_REQUIRED, requireUser, setActingUser, User } from '@/lib/auth';
 import * as T from '@/lib/tickets';
 import { BREAKDOWN_CATEGORIES, DIVISIONS, PRE_CATEGORIES, ROLES } from '@/lib/config';
 
@@ -14,19 +14,6 @@ function safeBack(fd: FormData, fallback: string) {
 }
 
 /* ---------- login ---------- */
-export async function loginAction(fd: FormData) {
-  const username = str(fd, 'username').toLowerCase();
-  const password = String(fd.get('password') ?? '');
-  if (loginBlocked(username)) redirect('/login?e=locked');
-  const u = await get('SELECT id, pass FROM users WHERE username = ? AND active = 1', username) as Row | undefined;
-  if (!u || !await verifyPassword(password, u.pass)) {
-    loginFailed(username);
-    redirect('/login?e=wrong');
-  }
-  loginOk(username);
-  await createSession(u.id);
-  redirect('/board');
-}
 export async function switchUserAction(fd: FormData) {
   if (LOGIN_REQUIRED) redirect('/login');
   const username = str(fd, 'username').toLowerCase();
@@ -126,7 +113,7 @@ export async function moveTicketAction(id: number, stage: number, picId: number 
     if (e instanceof T.Refused) return { error: e.message };
     throw e;
   }
-  revalidatePath('/', 'layout');
+  // Tanpa revalidatePath: Board memanggil router.refresh() sendiri, jadi halaman cukup dirender sekali.
   return {};
 }
 export async function advanceAction(fd: FormData) {

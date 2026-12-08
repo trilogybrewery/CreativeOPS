@@ -13,7 +13,7 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
   const slaLate = t.stage_due && t.stage_due < nowIso;
   const late = t.deadline && t.deadline < today();
   return (
-    <Link className="tk" href={`/tickets/${t.id}`} data-tid={t.id} data-stage={t.stage} data-pic={t.pic_id ?? ''} draggable={drag || undefined}>
+    <Link prefetch={false} className="tk" href={`/tickets/${t.id}`} data-tid={t.id} data-stage={t.stage} data-pic={t.pic_id ?? ''} draggable={drag || undefined}>
       <div className="tk-t">
         <span className="tk-id">#{t.id}</span> {t.title}
       </div>
@@ -124,7 +124,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
                 {head}
                 {list.length ? list.map((t) => <Card key={t.id} t={t} nowIso={nowIso} drag={canDrag} />) : <div className="empty">Kosong</div>}
                 {stage === 8 && seesAll(u) ? (
-                  <Link className="small link" href="/tracker?status=done">{doneCount} ticket selesai ada di Tracker</Link>
+                  <Link prefetch={false} className="small link" href="/tracker?status=done">{doneCount} ticket selesai ada di Tracker</Link>
                 ) : null}
               </section>
             );

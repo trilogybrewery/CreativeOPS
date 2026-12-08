@@ -8,7 +8,7 @@ export type ChatMsg = {
   reply_to?: number | null; reply_text?: string | null; reply_name?: string | null;
 };
 
-const POLL_MS = 8000;
+const POLL_MS = 15000;
 const AV = ['#4f46e5', '#0ea5e9', '#16a34a', '#d97706', '#db2777', '#7c3aed', '#0d9488', '#dc2626'];
 
 function color(name: string) {

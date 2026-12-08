@@ -1,4 +1,3 @@
-import { changePasswordAction } from '../../actions';
 import { requireUser } from '@/lib/auth';
 import { ROLES } from '@/lib/config';
 import { Topbar } from '@/components/ui';
@@ -28,7 +27,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h3>Ganti password</h3>
           {sp.ok ? <div className="alert good">Password berhasil diganti.</div> : null}
           {sp.e && ERR[sp.e] ? <div className="alert crit">{ERR[sp.e]}</div> : null}
-          <form action={changePasswordAction} className="form">
+          <form method="post" action="/api/act/changePasswordAction" className="form">
             <label className="f">Password sekarang<input className="field" type="password" name="current" autoComplete="current-password" required /></label>
             <label className="f">Password baru<input className="field" type="password" name="next" autoComplete="new-password" minLength={8} required /></label>
             <div className="full"><button className="btn pri">Simpan password</button></div>

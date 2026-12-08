@@ -73,7 +73,7 @@ export default async function WeeklyPage({ searchParams }: { searchParams: Promi
             <ul className="plain">
               {r.carry.map((t) => (
                 <li key={t.id}>
-                  <span><Link className="link" href={`/tickets/${t.id}`}>#{t.id} {t.title}</Link><br /><span className="small muted">{t.pic_name || 'belum ada PIC'} · {STAGES[t.stage - 1]} · deadline {fmtDate(t.deadline)}</span></span>
+                  <span><Link prefetch={false} className="link" href={`/tickets/${t.id}`}>#{t.id} {t.title}</Link><br /><span className="small muted">{t.pic_name || 'belum ada PIC'} · {STAGES[t.stage - 1]} · deadline {fmtDate(t.deadline)}</span></span>
                   {t.deadline < today() ? <Pill tone="crit">telat {daysLate(t.deadline)} hari</Pill> : <Pill>berjalan</Pill>}
                 </li>
               ))}
