@@ -25,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '4';
+const SCHEMA_VERSION = '5';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -212,7 +212,7 @@ async function init(d: D1Database) {
       if (!(await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'migr_passwords_20261203'").first())) throw e;
     }
   }
-  // Skema 4: target produksi = 3 hari kerja sebelum deadline. Ticket yang sedang di Production
+  // Target produksi = SLA.productionLeadWorkdays hari kerja sebelum deadline (skema 4: 3 hari, skema 5: 2 hari). Ticket yang sedang di Production
   // disesuaikan sekali, hanya kalau target barunya lebih longgar dari target yang sudah ada.
   const inProd = (await d.prepare("SELECT id, deadline, stage_due FROM tickets WHERE done = 0 AND stage = 5 AND deadline IS NOT NULL AND deadline <> ''").all<Row>()).results || [];
   const moved: D1PreparedStatement[] = [];

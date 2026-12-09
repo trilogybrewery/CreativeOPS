@@ -47,7 +47,7 @@ export const SLA = {
   setup: { dow: 5, hour: 17, minute: 0 }, // Production Setup Jumat 17.00
   // Target selesai produksi: akhir jam kerja, sekian hari kerja sebelum deadline akhir.
   // Sisa harinya untuk QC, revisi, dan Final Approval.
-  productionLeadWorkdays: 3,
+  productionLeadWorkdays: 2,
   qcWorkHours: 2, // QC maksimal 2 jam kerja sejak submit
   approvalWorkHours: 9, // Final Approval maksimal 1 hari kerja (9 jam kerja)
   // Kalau ticket masuk sebuah tahap padahal jadwal bakunya sudah lewat
