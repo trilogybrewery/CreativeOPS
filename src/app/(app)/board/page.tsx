@@ -42,12 +42,16 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
         <div className="tk-m">
           {!live ? (
             <Pill tone="good">Selesai {t.done_at ? fmtDate(t.done_at) : ''}</Pill>
-          ) : t.stage_due ? (
-            <Pill tone={slaLate ? 'crit' : ''}>{slaLate ? 'Lewat SLA ' : 'SLA '}{fmtDateTime(t.stage_due)}</Pill>
-          ) : t.deadline ? (
-            <Pill tone={late ? 'crit' : ''}>{late ? `Telat ${daysLate(t.deadline)} hari` : `Deadline ${fmtDate(t.deadline)}`}</Pill>
           ) : (
-            <Pill tone="warn">Tanpa deadline</Pill>
+            <>
+              {/* Deadline akhir selalu tampil, supaya terlihat tanpa membuka ticket. */}
+              {t.deadline ? (
+                <Pill tone={late ? 'crit' : ''}>{late ? `Deadline ${fmtDate(t.deadline)} · telat ${daysLate(t.deadline)} hari` : `Deadline ${fmtDate(t.deadline)}`}</Pill>
+              ) : (
+                <Pill tone="warn">Tanpa deadline</Pill>
+              )}
+              {t.stage_due ? <Pill tone={slaLate ? 'crit' : ''}>{slaLate ? 'Lewat SLA ' : 'SLA '}{fmtDateTime(t.stage_due)}</Pill> : null}
+            </>
           )}
         </div>
         <Avatar name={t.pic_name} />
