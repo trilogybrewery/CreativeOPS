@@ -39,25 +39,22 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
         ) : null}
       </div>
       <div className="tk-f">
-        <div className="tk-m">
-          {!live ? (
-            <Pill tone="good">Selesai {t.done_at ? fmtDate(t.done_at) : ''}</Pill>
-          ) : (
-            <>
-              {/* Deadline akhir selalu tampil, supaya terlihat tanpa membuka ticket. */}
-              {t.deadline ? (
-                <Pill tone={late ? 'crit' : ''}>{late ? `Deadline ${fmtDate(t.deadline)} · telat ${daysLate(t.deadline)} hari` : `Deadline ${fmtDate(t.deadline)}`}</Pill>
-              ) : (
-                <Pill tone="warn">Tanpa deadline</Pill>
-              )}
-              {t.stage_due ? (
-                // Di tahap Production, SLA-nya adalah target selesai produksi (bukan deadline akhir).
-                <Pill tone={slaLate ? 'crit' : ''}>{t.stage === 5 ? (slaLate ? 'Lewat target produksi ' : 'Target produksi ') : slaLate ? 'Lewat SLA ' : 'SLA '}{fmtDateTime(t.stage_due)}</Pill>
-              ) : null}
-              {targetPastDeadline(t) ? <Pill tone="warn">Target lewat deadline</Pill> : null}
-            </>
-          )}
-        </div>
+        {!live ? (
+          <div className="tk-m"><Pill tone="good">Selesai {t.done_at ? fmtDate(t.done_at) : ''}</Pill></div>
+        ) : (
+          // Dua baris ringkas: deadline akhir, lalu batas tahap ini (di Production: target produksi).
+          <dl className="tk-d">
+            <dt>Deadline</dt>
+            <dd className={late ? 'crit' : ''}>{t.deadline ? <>{fmtDate(t.deadline)}{late ? ` · telat ${daysLate(t.deadline)} hari` : ''}</> : <span className="warn">belum ada</span>}</dd>
+            {t.stage_due ? (
+              <>
+                <dt>{t.stage === 5 ? 'Target' : 'SLA'}</dt>
+                <dd className={slaLate ? 'crit' : ''}>{fmtDateTime(t.stage_due)}{slaLate ? ' · lewat' : ''}</dd>
+              </>
+            ) : null}
+            {targetPastDeadline(t) ? <dd className="warn full">Target lewat deadline</dd> : null}
+          </dl>
+        )}
         <Avatar name={t.pic_name} />
       </div>
     </Link>

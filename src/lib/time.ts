@@ -93,6 +93,16 @@ function clampToWorkW(w: Date) {
   if (n.getUTCHours() >= WORK.endHour) return nextWorkStartW(n);
   return n;
 }
+/** Akhir jam kerja (WIB) pada hari kerja ke-n sebelum tanggal YYYY-MM-DD. */
+export function workdaysBefore(s: string, n: number) {
+  const w = wall(parseYmd(s));
+  for (let left = n; left > 0; ) {
+    w.setUTCDate(w.getUTCDate() - 1);
+    if (isWorkdayW(w)) left--;
+  }
+  w.setUTCHours(WORK.endHour, 0, 0, 0);
+  return real(w);
+}
 /** Tambah N jam kerja ke sebuah waktu, melompati malam dan akhir pekan. */
 export function addWorkHours(from: Date, hours: number): Date {
   let d = clampToWorkW(wall(from));

@@ -89,7 +89,7 @@ async function SetupForm({ t, go }: { t: Row; go: boolean }) {
       <label className="f full">
         Target selesai produksi (opsional)
         <input className="field" name="due" type="datetime-local" />
-        <span className="small muted" style={{ fontWeight: 400 }}>Kalau dikosongkan, dihitung otomatis dari estimasi production type ditambah antrean ticket PIC itu, dalam jam kerja.</span>
+        <span className="small muted" style={{ fontWeight: 400 }}>Kalau dikosongkan: {SLA.productionLeadWorkdays} hari kerja sebelum deadline akhir, pukul 19.00. Kalau deadline terlalu mepet, dihitung dari estimasi production type ditambah antrean ticket PIC itu.</span>
       </label>
       <div className="full"><button className="btn pri">{go ? 'Assign & mulai produksi →' : 'Simpan perubahan'}</button></div>
     </form>

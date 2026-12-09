@@ -45,6 +45,9 @@ export const SLA = {
   alignment: { dow: 5, hour: 11, minute: 0 }, // Alignment Jumat 11.00
   brief: { dow: 5, hour: 16, minute: 0 }, // Creative Brief Jumat 16.00
   setup: { dow: 5, hour: 17, minute: 0 }, // Production Setup Jumat 17.00
+  // Target selesai produksi: akhir jam kerja, sekian hari kerja sebelum deadline akhir.
+  // Sisa harinya untuk QC, revisi, dan Final Approval.
+  productionLeadWorkdays: 3,
   qcWorkHours: 2, // QC maksimal 2 jam kerja sejak submit
   approvalWorkHours: 9, // Final Approval maksimal 1 hari kerja (9 jam kerja)
   // Kalau ticket masuk sebuah tahap padahal jadwal bakunya sudah lewat

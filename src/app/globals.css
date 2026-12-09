@@ -250,3 +250,14 @@ tr.bd-total td { background: var(--side); }
 /* Board: ticket yang sudah selesai, masih tampil di kolom 8 selama seminggu */
 .tk-done { opacity: .72; }
 .tk-done:hover { opacity: 1; }
+
+/* Board: tanggal di kartu ticket (deadline akhir + SLA / target produksi) */
+.tk-f { align-items: flex-end; }
+.tk-f > .tk-m, .tk-d { flex: 1; min-width: 0; }
+.tk-d { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 12px; line-height: 1.35; }
+.tk-d dt { color: var(--ink3); }
+.tk-d dd { margin: 0; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.tk-d dd.crit { color: var(--crit); }
+.tk-d .warn { color: var(--warn); }
+.tk-d dd.full { grid-column: 1 / -1; }
+.tk-f > .avatar { flex: none; }

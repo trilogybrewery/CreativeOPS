@@ -1,6 +1,6 @@
 import { all, batch, bucket, get, run, Row } from './db';
 import { ISSUES, SLA, STAGES, STAGE_OWNER_LABEL, VIEWER_CHAT_STAGES } from './config';
-import { addWorkHours, standardDue, requestCutoff, mondayOf, nextMonday, ymd, parseYmd, fmtDateTime, fmtDate, atWib, addDays, fromLocalInput } from './time';
+import { addWorkHours, standardDue, requestCutoff, mondayOf, nextMonday, ymd, parseYmd, fmtDateTime, fmtDate, atWib, addDays, fromLocalInput, workdaysBefore } from './time';
 import { notify } from './notify';
 import type { User } from './auth';
 
@@ -102,13 +102,24 @@ export async function estimateProductionDue(t: Ticket, picId: number | null, now
   }
   return addWorkHours(now, Math.max(total, 1));
 }
+/**
+ * Target selesai produksi: akhir jam kerja, SLA.productionLeadWorkdays hari kerja sebelum deadline akhir.
+ * Kalau waktu itu sudah lewat atau lebih cepat dari estimasi pengerjaan (deadline mepet, antrean
+ * PIC panjang, atau ticket tanpa deadline), dipakai estimasi jam kerja dari sekarang.
+ */
+async function productionTarget(t: Ticket, now: Date) {
+  const est = await estimateProductionDue(t, t.pic_id, now);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '')) return est;
+  const lead = workdaysBefore(t.deadline, SLA.productionLeadWorkdays);
+  return lead.getTime() > est.getTime() ? lead : est;
+}
 async function computeDue(t: Ticket, stage: number, now: Date, given?: Date | null): Promise<Date | null> {
   if (stage <= 4) {
     if (!t.cycle) return null;
     const std = standardDue(t.cycle, stage)!;
     return std.getTime() > now.getTime() ? std : addWorkHours(now, SLA.lateStageWorkHours);
   }
-  if (stage === 5) return given || await estimateProductionDue(t, t.pic_id, now);
+  if (stage === 5) return given || await productionTarget(t, now);
   if (stage === 6) return addWorkHours(now, SLA.qcWorkHours);
   if (stage === 7) return addWorkHours(now, SLA.approvalWorkHours);
   if (t.publish_date) {

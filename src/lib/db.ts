@@ -1,6 +1,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import nodeCrypto from 'node:crypto';
-import { BREAKDOWN_SEED, PRE_SEED } from './config';
+import { BREAKDOWN_SEED, PRE_SEED, SLA } from './config';
+import { workdaysBefore } from './time';
 
 /*
  * Lapisan database untuk Cloudflare: data di D1 (SQLite), file di R2.
@@ -24,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '3';
+const SCHEMA_VERSION = '4';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -211,6 +212,18 @@ async function init(d: D1Database) {
       if (!(await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'migr_passwords_20261203'").first())) throw e;
     }
   }
+  // Skema 4: target produksi = 3 hari kerja sebelum deadline. Ticket yang sedang di Production
+  // disesuaikan sekali, hanya kalau target barunya lebih longgar dari target yang sudah ada.
+  const inProd = (await d.prepare("SELECT id, deadline, stage_due FROM tickets WHERE done = 0 AND stage = 5 AND deadline IS NOT NULL AND deadline <> ''").all<Row>()).results || [];
+  const moved: D1PreparedStatement[] = [];
+  for (const t of inProd) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.deadline)) continue;
+    const lead = workdaysBefore(t.deadline, SLA.productionLeadWorkdays).toISOString();
+    if (t.stage_due && lead <= t.stage_due) continue;
+    moved.push(d.prepare('UPDATE tickets SET stage_due = ? WHERE id = ? AND stage = 5').bind(lead, t.id));
+    moved.push(d.prepare('UPDATE stage_log SET due_at = ? WHERE ticket_id = ? AND stage = 5 AND left_at IS NULL').bind(lead, t.id));
+  }
+  if (moved.length) await d.batch(moved);
   await d.prepare("INSERT INTO settings(k, v) VALUES ('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(SCHEMA_VERSION).run();
 }
 
