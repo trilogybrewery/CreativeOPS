@@ -25,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS tickets(
   cycle TEXT, urgent TEXT DEFAULT '', returned INTEGER DEFAULT 0, return_reason TEXT DEFAULT '',
   stage_due TEXT, stage_at TEXT, rev_count INTEGER DEFAULT 0,
   approve_cd_at TEXT, approve_brand_at TEXT, approve_brand_by INTEGER, publish_date TEXT DEFAULT '',
-  created_at TEXT, done_at TEXT, imported INTEGER DEFAULT 0);
+  created_at TEXT, done_at TEXT, imported INTEGER DEFAULT 0, actual_hours REAL);
 CREATE INDEX IF NOT EXISTS tickets_stage ON tickets(stage, done);
 CREATE INDEX IF NOT EXISTS tickets_pic ON tickets(pic_id);
 CREATE INDEX IF NOT EXISTS tickets_deadline ON tickets(deadline);
@@ -191,6 +191,12 @@ async function init(d: D1Database) {
   } catch {}
   if (version === SCHEMA_VERSION) return;
   await d.batch(SCHEMA.split(';').map((s) => s.trim()).filter(Boolean).map((s) => d.prepare(s)));
+  // Skema 6: jam kerja aktual per ticket (diisi PIC saat submit ke QC). Database lama belum punya kolomnya.
+  try {
+    await d.prepare('ALTER TABLE tickets ADD COLUMN actual_hours REAL').run();
+  } catch (e: any) {
+    if (!/duplicate column/i.test(String(e?.message || e))) throw e;
+  }
   const seeded = await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'seeded'").first();
   if (!seeded) {
     try {

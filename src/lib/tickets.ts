@@ -205,6 +205,11 @@ export async function updateTicket(u: User, t: Ticket, x: Record<string, string>
   if (x.qty !== undefined && Number(x.qty) > 0) put('qty', Number(x.qty));
   if (staff && x.creative_brief !== undefined) put('creative_brief', x.creative_brief.trim());
   if (staff && x.type !== undefined && x.type) put('type', x.type);
+  // Koreksi total jam kerja aktual (misalnya PIC salah isi saat submit).
+  if (staff && x.actual_hours !== undefined && x.actual_hours.trim() !== '') {
+    const h = Number(x.actual_hours.replace(',', '.'));
+    if (h >= 0 && h <= 2000) put('actual_hours', h || null);
+  }
   if (!set.length) return;
   await run(`UPDATE tickets SET ${set.join(', ')} WHERE id = ?`, ...val, t.id);
   await logEvent(t.id, u.id, 'edit', 'Brief / detail diperbarui');
@@ -303,12 +308,18 @@ export async function setup(u: User, t: Ticket, x: { picId: number; type: string
   await warnTargetPastDeadline(t);
 }
 
-export async function submitToQC(u: User, t: Ticket) {
+/** Jam kerja aktual wajib diisi tiap submit; dijumlahkan dengan putaran sebelumnya (revisi). */
+export const MAX_ROUND_HOURS = 200;
+export async function submitToQC(u: User, t: Ticket, hours: number) {
   need(t.stage === 5 && !t.done, 'Ticket tidak berada di Production.');
   need(t.pic_id === u.id || u.role === 'ad' || u.role === 'admin', 'Hanya PIC ticket ini yang bisa submit.');
   const round = (t.rev_count || 0) + 1;
   const n = await get("SELECT COUNT(*) AS n FROM files WHERE ticket_id = ? AND category = 'preview' AND round = ?", t.id, round) as Row;
   need(n.n > 0, round > 1 ? 'Upload dulu hasil revisinya sebelum submit ke QC.' : 'Upload dulu preview hasilnya sebelum submit ke QC.');
+  need(hours > 0 && hours <= MAX_ROUND_HOURS, 'Isi jam kerja aktual untuk pengerjaan ini (boleh pecahan, misalnya 1,5).');
+  const h = Math.round(hours * 100) / 100;
+  await run('UPDATE tickets SET actual_hours = COALESCE(actual_hours, 0) + ? WHERE id = ?', h, t.id);
+  await logEvent(t.id, u.id, 'hours', `${round > 1 ? `Revisi ke-${round - 1}` : 'Pengerjaan awal'}: ${String(h).replace('.', ',')} jam kerja`);
   await enterStage(t, 6, u);
   await notify([...await adIds(), ...await cdIds()].filter((id) => id !== u.id), `Nunggu QC (maksimal ${SLA.qcWorkHours} jam kerja): ${label(t)}`, t.id);
 }
@@ -498,7 +509,7 @@ export async function moveOnBoard(u: User, t: Ticket, to: number, picId: number 
     need(t.type, 'Isi production type dulu di halaman ticket (Production Setup).');
     return await setup(u, t, { picId: pic, type: t.type, qty: Number(t.qty) || 1, due: '', go: true });
   }
-  if (from === 5 && to === 6) return await submitToQC(u, t);
+  if (from === 5 && to === 6) throw new Refused('Submit ke QC perlu jam kerja aktual: buka ticket-nya, isi jamnya, lalu klik Submit ke QC.');
   if (from === 6 && to === 7) return await qcPass(u, t);
   if (from === 7 && to === 8) throw new Refused('Final Approval lanjut otomatis setelah CD dan Brand approve dan file FA di-upload. Buka ticket untuk approve.');
   if (from <= 3 && to < from) throw new Refused('Untuk mengembalikan ke requester, buka ticket dan isi alasannya.');

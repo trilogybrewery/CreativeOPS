@@ -61,7 +61,7 @@ export async function weeklyReport(ym: string) {
     return { name, perWeek: per[name], total, ideal: idealPerson, ratio, status: loadStatus(ratio) };
   });
   const carry = list.filter((t) => !t.done).sort((a, b) => (a.deadline < b.deadline ? -1 : 1));
-  return { total: agg(list), weekRows, people, carry, teamSize: team.length, workdays: totalWd, kpi: kpis(list, weekRows, people, team.length, totalWd) };
+  return { total: agg(list), weekRows, people, carry, teamSize: team.length, workdays: totalWd, kpi: kpis(list, weekRows, people, team.length, totalWd), accuracy: accuracy(list, types, team.map((m) => m.name)) };
 }
 
 /**
@@ -92,6 +92,32 @@ function kpis(list: Row[], weekRows: WeekRow[], people: PersonRow[], teamSize: n
     revised, revisions, revisionRate: list.length ? revised / list.length : 0,
     top: ranked[0] || null, bottom: ranked.length > 1 ? ranked[ranked.length - 1] : null,
   };
+}
+
+export type AccuracyRow = { name: string; tickets: number; est: number; act: number; ratio: number; missing: number };
+/**
+ * Estimasi vs jam kerja aktual (diisi PIC saat submit ke QC), per orang dan total.
+ * Hanya ticket yang sudah punya jam aktual yang dibandingkan; `missing` = ticket yang sudah
+ * lewat Production tapi jamnya belum tercatat (data impor tracker lama tidak dihitung).
+ */
+function accuracy(list: Row[], types: Awaited<ReturnType<typeof typesMap>>, team: string[]) {
+  const by: Record<string, AccuracyRow> = {};
+  const row = (name: string) => (by[name] ||= { name, tickets: 0, est: 0, act: 0, ratio: 0, missing: 0 });
+  team.forEach(row);
+  for (const t of list) {
+    if (!t.pic_name) continue;
+    const r = row(t.pic_name);
+    if (Number(t.actual_hours) > 0) {
+      r.tickets++;
+      r.est += hoursOf(t, types);
+      r.act += Number(t.actual_hours);
+    } else if (!t.imported && (t.done || t.stage >= 6)) r.missing++;
+  }
+  const rows = Object.values(by);
+  for (const r of rows) r.ratio = r.est ? r.act / r.est : 0;
+  const total = rows.reduce((s, r) => ({ ...s, tickets: s.tickets + r.tickets, est: s.est + r.est, act: s.act + r.act, missing: s.missing + r.missing }), { name: 'Total', tickets: 0, est: 0, act: 0, ratio: 0, missing: 0 } as AccuracyRow);
+  total.ratio = total.est ? total.act / total.est : 0;
+  return { rows, total };
 }
 
 export async function dashboard(ym: string) {

@@ -81,7 +81,7 @@ export async function createTicketAction(fd: FormData) {
 export async function updateTicketAction(fd: FormData) {
   await onTicket(fd, async (u, t) => {
     const x: Record<string, string> = {};
-    for (const k of ['title', 'brief', 'creative_brief', 'project', 'deadline', 'priority', 'qty', 'type']) {
+    for (const k of ['title', 'brief', 'creative_brief', 'project', 'deadline', 'priority', 'qty', 'type', 'actual_hours']) {
       if (fd.has(k)) x[k] = String(fd.get(k) ?? '');
     }
     await T.updateTicket(u, t, x);
@@ -143,7 +143,7 @@ export async function setupAction(fd: FormData) {
   );
 }
 export async function submitQCAction(fd: FormData) {
-  await onTicket(fd, (u, t) => T.submitToQC(u, t));
+  await onTicket(fd, (u, t) => T.submitToQC(u, t, Number(str(fd, 'hours').replace(',', '.'))));
 }
 export async function qcPassAction(fd: FormData) {
   await onTicket(fd, (u, t) => T.qcPass(u, t));

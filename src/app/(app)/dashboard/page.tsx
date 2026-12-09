@@ -32,6 +32,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const wmax = Math.max(...d.people.map((p) => p.total), (d.people[0]?.ideal || 1) * 1.15);
   const ideal = d.people[0]?.ideal || 0;
   const k = d.kpi;
+  const acc = d.accuracy;
+  // Aktual dibanding estimasi: selisih sampai 15% dianggap akurat.
+  const accTone = (r: number) => (r > 1.15 ? { label: 'Lebih lama dari estimasi', tone: 'warn' } : r < 0.85 ? { label: 'Lebih cepat dari estimasi', tone: 'info' } : { label: 'Akurat', tone: 'good' });
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   // Utilisasi dibanding angka ideal 90%: terlalu rendah = kapasitas menganggur, di atas 100% = melebihi kapasitas.
   const util = k.utilization < 0.7 ? { label: 'Di bawah ideal', tone: 'info' } : k.utilization <= IDEAL_UTILIZATION ? { label: 'Ideal', tone: 'good' } : k.utilization <= 1 ? { label: 'Memakai cadangan', tone: 'warn' } : { label: 'Melebihi kapasitas', tone: 'crit' };
@@ -143,14 +146,44 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 </tr>
                 <tr>
                   <td><b>Estimated vs Actual Hours</b><br /><span className="small muted">akurasi estimasi</span></td>
-                  <td className="r num">—</td>
-                  <td className="small muted">Belum bisa dihitung: aplikasi belum mencatat jam kerja aktual per ticket.</td>
-                  <td />
+                  <td className="r num">{acc.total.tickets ? pct(acc.total.ratio) : '—'}</td>
+                  <td className="small">{acc.total.tickets ? `${n1(acc.total.act)} jam aktual dibanding ${n1(acc.total.est)} jam estimasi, dari ${acc.total.tickets} ticket yang jamnya sudah dicatat.` : 'Belum ada ticket yang jam aktualnya dicatat. PIC mengisinya saat submit ke QC.'}{acc.total.missing ? ` ${acc.total.missing} ticket belum dicatat.` : ''}</td>
+                  <td>{acc.total.tickets ? <Pill tone={accTone(acc.total.ratio).tone}>{accTone(acc.total.ratio).label}</Pill> : null}</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <span className="small muted">Jam terpakai adalah estimasi (jumlah × durasi production type + revisi), bukan jam yang dicatat PIC.</span>
+        </section>
+        <section className="panel" id="akurasi">
+          <div className="panel-h">
+            <h3>Estimasi vs jam aktual per orang</h3>
+            <span className="small muted">jam aktual diisi PIC tiap submit ke QC · {fmtYm(ym)}</span>
+          </div>
+          <div className="tw">
+            <table>
+              <thead><tr><th>PIC</th><th className="r">Ticket tercatat</th><th className="r">Estimasi</th><th className="r">Aktual</th><th className="r">Selisih</th><th className="r">Aktual ÷ estimasi</th><th>Status</th><th className="r">Belum dicatat</th></tr></thead>
+              <tbody>
+                {[...acc.rows, acc.total].map((r, i) => {
+                  const last = i === acc.rows.length;
+                  const B = last ? 'b' : 'span';
+                  return (
+                    <tr key={r.name}>
+                      <td><B>{r.name}</B></td>
+                      <td className="r num"><B>{r.tickets}</B></td>
+                      <td className="r num"><B>{r.tickets ? `${n1(r.est)} jam` : '—'}</B></td>
+                      <td className="r num"><B>{r.tickets ? `${n1(r.act)} jam` : '—'}</B></td>
+                      <td className="r num"><B>{r.tickets ? `${r.act - r.est > 0 ? '+' : ''}${n1(r.act - r.est)} jam` : '—'}</B></td>
+                      <td className="r num"><B>{r.tickets && r.est ? pct(r.ratio) : '—'}</B></td>
+                      <td>{r.tickets && r.est ? <Pill tone={accTone(r.ratio).tone}>{accTone(r.ratio).label}</Pill> : <span className="small muted">belum ada data</span>}</td>
+                      <td className="r num">{r.missing ? <B>{r.missing} ticket</B> : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <span className="small muted">100% = pengerjaan persis sesuai estimasi. Di atas 100% berarti lebih lama dari estimasi. "Belum dicatat" = ticket yang sudah lewat Production tanpa jam aktual (ticket sebelum fitur ini ada, atau data tracker lama, tidak punya jam aktual).</span>
         </section>
         <section className="panel">
           <div className="panel-h"><h3>Posisi ticket di workflow</h3><span className="small muted">yang masih berjalan, semua periode</span></div>

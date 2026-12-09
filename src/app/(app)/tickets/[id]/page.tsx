@@ -167,8 +167,13 @@ function Actions({ u, t, files }: { u: User; t: Row; files: Row[] }) {
         {t.rev_count ? <div className="alert warn">Revisi ke-{t.rev_count}. Upload hasil revisi di bagian Preview hasil, lalu submit lagi.</div> : null}
         <form method="post" action="/api/act/submitQCAction" className="row">
           <Id t={t} />
+          <label className="row small" style={{ gap: 6 }}>
+            Jam kerja aktual
+            <input className="field" style={{ width: 84 }} name="hours" type="number" min={0.25} max={T.MAX_ROUND_HOURS} step={0.25} placeholder="mis. 2,5" required disabled={!hasPreview} aria-describedby="hours-hint" />
+            jam
+          </label>
           <button className="btn pri" disabled={!hasPreview}>Submit ke QC →</button>
-          <span className="small muted">{hasPreview ? 'AD langsung dapat notifikasi.' : 'Upload dulu preview hasilnya di bagian Preview hasil.'}</span>
+          <span className="small muted" id="hours-hint">{hasPreview ? (t.rev_count ? 'Isi jam untuk revisi ini saja; otomatis dijumlahkan dengan pengerjaan sebelumnya.' : 'Isi jam yang benar-benar dipakai mengerjakan ticket ini. AD langsung dapat notifikasi.') : 'Upload dulu preview hasilnya di bagian Preview hasil.'}</span>
         </form>
         {isAD ? (
           <details className="more">
@@ -307,7 +312,7 @@ function FileBlock({ u, t, category, files }: { u: User; t: Row; category: strin
 
 const EVENT_LABEL: Record<string, string> = {
   create: 'membuat ticket', move: 'memindahkan ticket', return: 'mengembalikan ke requester', resubmit: 'mengirim ulang',
-  urgent: 'memutuskan urgent', assign: 'meng-assign', revision: 'meminta revisi', approve: 'approve', done: 'menandai selesai', edit: 'mengubah detail',
+  hours: 'mencatat jam kerja', urgent: 'memutuskan urgent', assign: 'meng-assign', revision: 'meminta revisi', approve: 'approve', done: 'menandai selesai', edit: 'mengubah detail',
 };
 
 export default async function TicketPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string; new?: string }> }) {
@@ -391,6 +396,9 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
                     </label>
                     <label className="f">Deadline<input className="field" name="deadline" type="date" defaultValue={t.deadline} /></label>
                     <label className="f">Jumlah<input className="field" name="qty" type="number" min={1} step={1} defaultValue={t.qty} /></label>
+                    {staff && t.stage >= 5 ? (
+                      <label className="f">Jam kerja aktual (total)<input className="field" name="actual_hours" type="number" min={0} step={0.25} defaultValue={t.actual_hours ?? ''} placeholder="diisi PIC saat submit ke QC" /></label>
+                    ) : null}
                     <label className="f">Prioritas
                       <select className="field" name="priority" defaultValue={t.priority}>
                         <option value="">Normal</option>
@@ -445,6 +453,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
               <dt>Production type</dt><dd>{t.type || 'Belum ditentukan'}{t.type_raw && t.type_raw !== t.type ? <span className="small muted"><br />di tracker lama: {t.type_raw}</span> : null}</dd>
               <dt>Jumlah</dt><dd className="num">{n1(t.qty)}{t.actual_qty != null ? ` (aktual ${n1(t.actual_qty)})` : ''}</dd>
               <dt>Estimasi jam</dt><dd className="num">{t.type ? n1(T.hoursOf(t, types)) : '—'}</dd>
+              <dt>Jam aktual</dt><dd className="num">{t.actual_hours ? n1(t.actual_hours) : <span className="muted">belum dicatat</span>}</dd>
               <dt>Prioritas</dt><dd>{t.priority || 'Normal'}</dd>
               <dt>Siklus</dt><dd>{t.cycle ? `Minggu ${fmtDate(t.cycle)}` : '—'}</dd>
               <dt>Jadwal publish</dt><dd>{fmtDate(t.publish_date)}</dd>
