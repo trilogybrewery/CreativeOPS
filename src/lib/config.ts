@@ -36,8 +36,10 @@ export const STAGE_OWNER_LABEL = [
 // Jam kerja: Senin–Jumat 10.00–19.00.
 export const WORK = { startHour: 10, endHour: 19, days: [1, 2, 3, 4, 5] };
 
-// Ideal jam produksi per orang per hari kerja: 8 jam x 90%.
-export const IDEAL_HOURS_PER_DAY = 8 * 0.9;
+// Kapasitas penuh 8 jam per orang per hari kerja; angka idealnya 90% (10% cadangan untuk pekerjaan mendadak).
+export const FULL_HOURS_PER_DAY = 8;
+export const IDEAL_UTILIZATION = 0.9;
+export const IDEAL_HOURS_PER_DAY = FULL_HOURS_PER_DAY * IDEAL_UTILIZATION;
 
 // SLA mingguan. dow: 1 = Senin ... 5 = Jumat.
 export const SLA = {

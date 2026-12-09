@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
-import { STAGE_COLORS } from '@/lib/config';
+import { FULL_HOURS_PER_DAY, IDEAL_UTILIZATION, STAGE_COLORS } from '@/lib/config';
 import { availableMonths, dashboard, pickMonth } from '@/lib/reports';
 import { seesReports } from '@/lib/tickets';
 import { daysLate, fmtDate, fmtYm } from '@/lib/time';
@@ -31,6 +31,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   };
   const wmax = Math.max(...d.people.map((p) => p.total), (d.people[0]?.ideal || 1) * 1.15);
   const ideal = d.people[0]?.ideal || 0;
+  const k = d.kpi;
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  // Utilisasi dibanding angka ideal 90%: terlalu rendah = kapasitas menganggur, di atas 100% = melebihi kapasitas.
+  const util = k.utilization < 0.7 ? { label: 'Di bawah ideal', tone: 'info' } : k.utilization <= IDEAL_UTILIZATION ? { label: 'Ideal', tone: 'good' } : k.utilization <= 1 ? { label: 'Memakai cadangan', tone: 'warn' } : { label: 'Melebihi kapasitas', tone: 'crit' };
 
   return (
     <>
@@ -86,6 +90,68 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <span className="small muted">Jam = jumlah × durasi production type + revisi.</span>
           </section>
         </div>
+        <section className="panel" id="kpi">
+          <div className="panel-h">
+            <h3>KPI kapasitas & kinerja tim</h3>
+            <span className="small muted">ticket dengan deadline di {fmtYm(ym)} · angka ideal {pct(IDEAL_UTILIZATION)}</span>
+          </div>
+          <div className="tw">
+            <table>
+              <thead><tr><th>KPI</th><th className="r">Nilai</th><th>Hitungan</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><b>Manpower Capacity</b><br /><span className="small muted">kapasitas tim</span></td>
+                  <td className="r num">{n1(k.capacity)} jam</td>
+                  <td className="small">{k.teamSize} orang × {FULL_HOURS_PER_DAY} jam × {k.workdays} hari kerja. Ideal {pct(IDEAL_UTILIZATION)} = {n1(k.ideal)} jam.</td>
+                  <td />
+                </tr>
+                <tr>
+                  <td><b>Utilization Rate</b><br /><span className="small muted">penggunaan jam kerja</span></td>
+                  <td className="r num">{pct(k.utilization)}</td>
+                  <td className="small">{n1(k.used)} jam estimasi dari {n1(k.capacity)} jam kapasitas. Target {pct(IDEAL_UTILIZATION)}.</td>
+                  <td><Pill tone={util.tone}>{util.label}</Pill></td>
+                </tr>
+                <tr>
+                  <td><b>Capacity Buffer</b><br /><span className="small muted">ruang untuk pekerjaan mendadak</span></td>
+                  <td className="r num">{n1(k.buffer)} jam</td>
+                  <td className="small">{k.buffer >= 0 ? `Sisa sebelum menyentuh ${pct(IDEAL_UTILIZATION)}.` : `Sudah lewat angka ideal ${pct(IDEAL_UTILIZATION)}.`} Di luar itu ada cadangan {pct(1 - IDEAL_UTILIZATION)} = {n1(k.reserve)} jam.</td>
+                  <td><Pill tone={k.buffer >= 0 ? 'good' : k.buffer >= -k.reserve ? 'warn' : 'crit'}>{k.buffer >= 0 ? 'Masih ada ruang' : k.buffer >= -k.reserve ? 'Memakai cadangan' : 'Melebihi kapasitas'}</Pill></td>
+                </tr>
+                <tr>
+                  <td><b>Workload Distribution</b><br /><span className="small muted">pemerataan pekerjaan</span></td>
+                  <td className="r num">{k.top && k.bottom ? `${pct(k.top.ratio)} – ${pct(k.bottom.ratio)}` : '—'}</td>
+                  <td className="small">{k.top && k.bottom ? `Tertinggi ${k.top.name} (${n1(k.top.total)} jam), terendah ${k.bottom.name} (${n1(k.bottom.total)} jam), dibanding ideal ${n1(k.top.ideal)} jam per orang.` : 'Belum ada data per orang.'}</td>
+                  <td>{k.top && k.bottom ? <Pill tone={k.top.ratio - k.bottom.ratio <= 0.3 ? 'good' : k.top.ratio - k.bottom.ratio <= 0.6 ? 'warn' : 'crit'}>{k.top.ratio - k.bottom.ratio <= 0.3 ? 'Merata' : k.top.ratio - k.bottom.ratio <= 0.6 ? 'Kurang merata' : 'Timpang'}</Pill> : null}</td>
+                </tr>
+                <tr>
+                  <td><b>Task Completion Rate</b><br /><span className="small muted">penyelesaian pekerjaan</span></td>
+                  <td className="r num">{pct(k.completion)}</td>
+                  <td className="small">{k.done} dari {k.intake} ticket selesai.</td>
+                  <td />
+                </tr>
+                <tr>
+                  <td><b>On-Time Delivery</b><br /><span className="small muted">ketepatan deadline</span></td>
+                  <td className="r num">{k.dueSoFar ? pct(k.onTimeRate) : '—'}</td>
+                  <td className="small">{k.onTime} selesai tepat waktu dari {k.dueSoFar} ticket yang sudah selesai atau sudah lewat deadline.</td>
+                  <td>{k.dueSoFar ? <Pill tone={k.onTimeRate >= 0.9 ? 'good' : k.onTimeRate >= 0.75 ? 'warn' : 'crit'}>{k.onTimeRate >= 0.9 ? 'Baik' : k.onTimeRate >= 0.75 ? 'Perlu perhatian' : 'Rendah'}</Pill> : null}</td>
+                </tr>
+                <tr>
+                  <td><b>Revision Rate</b><br /><span className="small muted">efisiensi pengerjaan</span></td>
+                  <td className="r num">{pct(k.revisionRate)}</td>
+                  <td className="small">{k.revised} dari {k.intake} ticket pernah direvisi, total {k.revisions} kali revisi.</td>
+                  <td />
+                </tr>
+                <tr>
+                  <td><b>Estimated vs Actual Hours</b><br /><span className="small muted">akurasi estimasi</span></td>
+                  <td className="r num">—</td>
+                  <td className="small muted">Belum bisa dihitung: aplikasi belum mencatat jam kerja aktual per ticket.</td>
+                  <td />
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <span className="small muted">Jam terpakai adalah estimasi (jumlah × durasi production type + revisi), bukan jam yang dicatat PIC.</span>
+        </section>
         <section className="panel">
           <div className="panel-h"><h3>Posisi ticket di workflow</h3><span className="small muted">yang masih berjalan, semua periode</span></div>
           <div className="pipe">

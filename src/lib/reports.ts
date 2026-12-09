@@ -1,7 +1,7 @@
 import { all, get, run, Row } from './db';
-import { IDEAL_HOURS_PER_DAY, ISSUES, STAGES, loadStatus } from './config';
+import { FULL_HOURS_PER_DAY, IDEAL_HOURS_PER_DAY, IDEAL_UTILIZATION, ISSUES, STAGES, loadStatus } from './config';
 import { hoursOf, typesMap } from './tickets';
-import { today, weeksOf, Week } from './time';
+import { today, weeksOf, Week, ymd } from './time';
 
 export async function availableMonths(): Promise<string[]> {
   const rows = await all("SELECT DISTINCT substr(deadline, 1, 7) AS m FROM tickets WHERE deadline <> '' ORDER BY m") as Row[];
@@ -61,7 +61,37 @@ export async function weeklyReport(ym: string) {
     return { name, perWeek: per[name], total, ideal: idealPerson, ratio, status: loadStatus(ratio) };
   });
   const carry = list.filter((t) => !t.done).sort((a, b) => (a.deadline < b.deadline ? -1 : 1));
-  return { total: agg(list), weekRows, people, carry, teamSize: team.length, workdays: totalWd };
+  return { total: agg(list), weekRows, people, carry, teamSize: team.length, workdays: totalWd, kpi: kpis(list, weekRows, people, team.length, totalWd) };
+}
+
+/**
+ * KPI kapasitas dan kinerja tim untuk ticket yang deadline-nya di bulan ini.
+ * Jam terpakai = estimasi (jumlah × durasi production type + revisi), bukan jam yang dicatat PIC.
+ */
+function kpis(list: Row[], weekRows: WeekRow[], people: PersonRow[], teamSize: number, workdays: number) {
+  const capacity = FULL_HOURS_PER_DAY * workdays * teamSize; // 100%
+  const ideal = capacity * IDEAL_UTILIZATION; // 90%
+  const used = weekRows.reduce((s, w) => s + w.hours, 0);
+  const done = list.filter((t) => t.done);
+  // Tanggal selesai (WIB) dibanding deadline akhir. Data impor menyimpan tanggal saja.
+  const doneDay = (t: Row) => (!t.done_at ? '' : String(t.done_at).length <= 10 ? String(t.done_at) : ymd(new Date(t.done_at)));
+  const onTime = done.filter((t) => !t.deadline || !doneDay(t) || doneDay(t) <= t.deadline).length;
+  const overdue = list.filter(isLate).length;
+  const revised = list.filter((t) => (t.rev_count || 0) > 0).length;
+  const revisions = list.reduce((s, t) => s + (t.rev_count || 0), 0);
+  const ranked = [...people].sort((a, b) => b.ratio - a.ratio);
+  return {
+    teamSize, workdays, capacity, ideal, used,
+    utilization: capacity ? used / capacity : 0,
+    buffer: ideal - used, // sisa jam sebelum menyentuh angka ideal (negatif = sudah lewat)
+    reserve: capacity - ideal, // cadangan 10% untuk pekerjaan mendadak
+    intake: list.length, done: done.length,
+    completion: list.length ? done.length / list.length : 0,
+    onTime, dueSoFar: done.length + overdue,
+    onTimeRate: done.length + overdue ? onTime / (done.length + overdue) : 0,
+    revised, revisions, revisionRate: list.length ? revised / list.length : 0,
+    top: ranked[0] || null, bottom: ranked.length > 1 ? ranked[ranked.length - 1] : null,
+  };
 }
 
 export async function dashboard(ym: string) {
