@@ -1,5 +1,5 @@
 import { all, get, run, Row } from './db';
-import { FULL_HOURS_PER_DAY, IDEAL_HOURS_PER_DAY, IDEAL_UTILIZATION, ISSUES, STAGES, loadStatus } from './config';
+import { FULL_HOURS_PER_DAY, MONTH_WORKDAYS, IDEAL_HOURS_PER_DAY, IDEAL_UTILIZATION, ISSUES, STAGES, loadStatus } from './config';
 import { hoursOf, typesMap } from './tickets';
 import { today, weeksOf, Week, ymd } from './time';
 
@@ -53,7 +53,8 @@ export async function weeklyReport(ym: string) {
     }
     return { ...w, ...agg(l), hours, ideal: IDEAL_HOURS_PER_DAY * w.workdays * team.length, current: now >= w.start && now <= w.end };
   });
-  const totalWd = weeks.reduce((s, w) => s + w.workdays, 0);
+  // Angka bulanan memakai 22 hari kerja standar; baris per minggu tetap memakai hari kerja kalender.
+  const totalWd = MONTH_WORKDAYS;
   const idealPerson = IDEAL_HOURS_PER_DAY * totalWd;
   const people: PersonRow[] = Object.keys(per).map((name) => {
     const total = per[name].reduce((s, x) => s + x, 0);

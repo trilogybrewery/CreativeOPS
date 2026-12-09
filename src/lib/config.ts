@@ -38,6 +38,8 @@ export const WORK = { startHour: 10, endHour: 19, days: [1, 2, 3, 4, 5] };
 
 // Kapasitas penuh 8 jam per orang per hari kerja; angka idealnya 90% (10% cadangan untuk pekerjaan mendadak).
 export const FULL_HOURS_PER_DAY = 8;
+// Hari kerja standar per bulan untuk hitungan kapasitas bulanan (sama untuk semua bulan).
+export const MONTH_WORKDAYS = 22;
 export const IDEAL_UTILIZATION = 0.9;
 export const IDEAL_HOURS_PER_DAY = FULL_HOURS_PER_DAY * IDEAL_UTILIZATION;
 
