@@ -350,8 +350,13 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
                   {t.urgent === 'approved' ? <Pill tone="warn">Urgent</Pill> : null}
                   {t.rev_count ? <span className="tag">revisi {t.rev_count}×</span> : null}
                 </div>
-                {!t.done && t.stage_due ? <Pill tone={slaLate ? 'crit' : ''}>{slaLate ? 'Lewat SLA' : 'SLA tahap ini'}: {fmtDateTime(t.stage_due)}</Pill> : null}
+                {!t.done && t.stage_due ? <Pill tone={slaLate ? 'crit' : ''}>{t.stage === 5 ? (slaLate ? 'Lewat target produksi' : 'Target produksi') : slaLate ? 'Lewat SLA' : 'SLA tahap ini'}: {fmtDateTime(t.stage_due)}</Pill> : null}
               </div>
+              {staff && T.targetPastDeadline(t) ? (
+                <div className="alert warn">
+                  Target produksi ({fmtDateTime(t.stage_due)}) jatuh setelah deadline akhir ({fmtDate(t.deadline)}). Pilih PIC lain atau atur ulang target lewat "Ubah PIC / target…".
+                </div>
+              ) : null}
               <Actions u={u} t={t} files={files} />
               {T.canDeleteTicket(u, t) ? (
                 <details className="more">

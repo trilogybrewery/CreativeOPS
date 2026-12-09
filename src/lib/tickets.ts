@@ -252,6 +252,21 @@ export async function resubmit(u: User, t: Ticket) {
 }
 
 /** AD: assign PIC di Production Setup, opsional langsung mulai produksi. */
+/**
+ * Target selesai produksi (SLA tahap 5) jatuh setelah deadline akhir ticket.
+ * Deadline akhir dihitung sampai akhir jam kerja hari itu (19.00 WIB).
+ */
+export function targetPastDeadline(t: Row) {
+  if (t.done || t.stage !== 5 || !t.stage_due || !t.deadline) return false;
+  return new Date(t.stage_due).getTime() > atWib(t.deadline, 19).getTime();
+}
+/** Beri tahu CD + AD kalau target produksi melewati deadline akhir (sekali per target). */
+async function warnTargetPastDeadline(t: Ticket) {
+  const fresh = (await getTicket(t.id))!;
+  if (!targetPastDeadline(fresh)) return;
+  await notify([...await cdIds(), ...await adIds()], `Target produksi lewat deadline akhir: ${label(fresh)} (target ${fmtDateTime(fresh.stage_due)}, deadline ${fmtDate(fresh.deadline)}). Pilih PIC lain atau atur ulang target.`, fresh.id, `target:${fresh.id}:${fresh.stage_due}`);
+}
+
 export async function setup(u: User, t: Ticket, x: { picId: number; type: string; qty: number; due: string; go: boolean }) {
   need(u.role === 'ad' || u.role === 'admin', 'Production Setup teritori AD.');
   need(t.stage === 4 || t.stage === 5, 'Ticket tidak berada di Production Setup / Production.');
@@ -274,6 +289,7 @@ export async function setup(u: User, t: Ticket, x: { picId: number; type: string
     }
     if (changedPic) await notify([pic.id], `Ticket dipindahkan ke kamu: ${label(t)}`, t.id);
   }
+  await warnTargetPastDeadline(t);
 }
 
 export async function submitToQC(u: User, t: Ticket) {

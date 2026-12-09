@@ -24,7 +24,7 @@ export async function tick() {
   const overdue = await all('SELECT * FROM tickets WHERE done = 0 AND stage_due IS NOT NULL AND stage_due < ?', iso);
   for (const t of overdue) {
     const who = t.stage === 1 && t.returned ? await requesterIds(t) : await ownersOf(t, t.stage);
-    await notify(who, `Lewat SLA ${STAGES[t.stage - 1]}: #${t.id} ${t.title}`, t.id, `sla:${t.id}:${t.stage}:${t.stage_due}`);
+    await notify(who, t.stage === 5 ? `Lewat target produksi: #${t.id} ${t.title}` : `Lewat SLA ${STAGES[t.stage - 1]}: #${t.id} ${t.title}`, t.id, `sla:${t.id}:${t.stage}:${t.stage_due}`);
   }
   // Bersih-bersih sesi kedaluwarsa (sekali per jam).
   if (minute < 5) await run('DELETE FROM sessions WHERE expires_at < ?', iso);

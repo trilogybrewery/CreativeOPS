@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { all, get, run, Row } from '@/lib/db';
 import { STAGES, STAGE_COLORS, STAGE_OWNER_LABEL } from '@/lib/config';
-import { hoursOf, listTickets, producers, seesAll, typesMap, Ticket } from '@/lib/tickets';
+import { hoursOf, listTickets, producers, seesAll, targetPastDeadline, typesMap, Ticket } from '@/lib/tickets';
 import { daysLate, fmtDate, fmtDateTime, today } from '@/lib/time';
 import { Avatar, n1, Pill, Topbar } from '@/components/ui';
 import BoardDnd from '@/components/BoardDnd';
@@ -50,7 +50,11 @@ function Card({ t, nowIso, drag }: { t: Ticket; nowIso: string; drag: boolean })
               ) : (
                 <Pill tone="warn">Tanpa deadline</Pill>
               )}
-              {t.stage_due ? <Pill tone={slaLate ? 'crit' : ''}>{slaLate ? 'Lewat SLA ' : 'SLA '}{fmtDateTime(t.stage_due)}</Pill> : null}
+              {t.stage_due ? (
+                // Di tahap Production, SLA-nya adalah target selesai produksi (bukan deadline akhir).
+                <Pill tone={slaLate ? 'crit' : ''}>{t.stage === 5 ? (slaLate ? 'Lewat target produksi ' : 'Target produksi ') : slaLate ? 'Lewat SLA ' : 'SLA '}{fmtDateTime(t.stage_due)}</Pill>
+              ) : null}
+              {targetPastDeadline(t) ? <Pill tone="warn">Target lewat deadline</Pill> : null}
             </>
           )}
         </div>
