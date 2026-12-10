@@ -28,7 +28,7 @@ export default async function MonthlyPage({ searchParams }: { searchParams: Prom
         <div className="tiles">
           <Tile label="Project / brief intake" value={r.projectCount} sub={`${r.intake} ticket${r.noProject ? ` · ${r.noProject} tanpa project` : ''}`} />
           <Tile label="Direction approved" value={r.briefs} sub="creative brief yang diteruskan bulan ini" />
-          <Tile label="On-time direction" value={pct(r.briefsOnTime, r.briefs)} sub={r.briefs ? `${r.briefsOnTime} dari ${r.briefs} sebelum Jumat 16.00` : 'belum ada brief lewat sistem'} />
+          <Tile label="On-time direction" value={r.briefsTimed ? pct(r.briefsOnTime, r.briefsTimed) : '—'} sub={r.briefsTimed ? `${r.briefsOnTime} dari ${r.briefsTimed} brief yang punya batas waktu` : 'tahap Creative Brief tidak memakai SLA'} />
           <Tile label="First-pass approval" value={pct(r.firstPass, r.passed)} sub={r.passed ? `${r.firstPass} dari ${r.passed} lolos tanpa revisi` : 'belum ada ticket lewat QC di sistem'} />
           <Tile label="Projects at risk" value={r.atRisk} sub="punya ticket lewat deadline" hl />
         </div>

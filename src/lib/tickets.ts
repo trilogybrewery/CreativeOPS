@@ -1,6 +1,6 @@
 import { all, batch, bucket, get, run, Row } from './db';
 import { ISSUES, SLA, STAGES, STAGE_OWNER_LABEL, VIEWER_CHAT_STAGES } from './config';
-import { addWorkHours, standardDue, requestCutoff, mondayOf, nextMonday, ymd, parseYmd, fmtDateTime, fmtDate, atWib, addDays, fromLocalInput, workdaysBefore } from './time';
+import { addWorkHours, requestCutoff, mondayOf, nextMonday, ymd, parseYmd, fmtDateTime, fmtDate, atWib, addDays, fromLocalInput, workdaysBefore } from './time';
 import { notify } from './notify';
 import type { User } from './auth';
 
@@ -114,11 +114,8 @@ async function productionTarget(t: Ticket, now: Date) {
   return lead.getTime() > est.getTime() ? lead : est;
 }
 async function computeDue(t: Ticket, stage: number, now: Date, given?: Date | null): Promise<Date | null> {
-  if (stage <= 4) {
-    if (!t.cycle) return null;
-    const std = standardDue(t.cycle, stage)!;
-    return std.getTime() > now.getTime() ? std : addWorkHours(now, SLA.lateStageWorkHours);
-  }
+  // SLA baru berjalan setelah ticket di-assign ke tim produksi: tahap 1–4 tidak punya batas waktu tahap.
+  if (stage <= 4) return null;
   if (stage === 5) return given || await productionTarget(t, now);
   if (stage === 6) return addWorkHours(now, SLA.qcWorkHours);
   if (stage === 7) return addWorkHours(now, SLA.approvalWorkHours);

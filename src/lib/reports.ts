@@ -153,7 +153,9 @@ export async function monthlyReport(ym: string) {
 
   // Direction: creative brief (tahap 3) yang diteruskan di bulan ini, dan berapa yang tepat waktu.
   const briefs = await all("SELECT due_at, left_at FROM stage_log WHERE stage = 3 AND forward = 1 AND substr(left_at, 1, 7) = ?", ym) as Row[];
-  const briefsOnTime = briefs.filter((b) => !b.due_at || b.left_at <= b.due_at).length;
+  // Hanya brief yang dulu punya batas waktu yang bisa dinilai tepat waktunya (tahap 1–4 kini tanpa SLA).
+  const briefsTimed = briefs.filter((b) => b.due_at);
+  const briefsOnTime = briefsTimed.filter((b) => b.left_at <= b.due_at).length;
 
   // First-pass approval: ticket yang lolos QC di bulan ini tanpa pernah direvisi.
   const passed = await all(`SELECT DISTINCT s.ticket_id, t.rev_count FROM stage_log s JOIN tickets t ON t.id = s.ticket_id
@@ -182,6 +184,7 @@ export async function monthlyReport(ym: string) {
     noProject: byProject.get('')?.length || 0,
     atRisk: named.filter((p) => p.late > 0).length,
     briefs: briefs.length,
+    briefsTimed: briefsTimed.length,
     briefsOnTime,
     passed: passed.length,
     firstPass,

@@ -25,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '6';
+const SCHEMA_VERSION = '7';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -230,6 +230,11 @@ async function init(d: D1Database) {
     moved.push(d.prepare('UPDATE stage_log SET due_at = ? WHERE ticket_id = ? AND stage = 5 AND left_at IS NULL').bind(lead, t.id));
   }
   if (moved.length) await d.batch(moved);
+  // Skema 7: tahap 1–4 tidak lagi punya SLA. Hapus batas waktu yang sudah terlanjur terpasang.
+  await d.batch([
+    d.prepare('UPDATE tickets SET stage_due = NULL WHERE done = 0 AND stage <= 4 AND stage_due IS NOT NULL'),
+    d.prepare('UPDATE stage_log SET due_at = NULL WHERE stage <= 4 AND left_at IS NULL AND due_at IS NOT NULL'),
+  ]);
   await d.prepare("INSERT INTO settings(k, v) VALUES ('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(SCHEMA_VERSION).run();
 }
 
