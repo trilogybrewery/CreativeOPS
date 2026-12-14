@@ -261,3 +261,28 @@ tr.bd-total td { background: var(--side); }
 .tk-d .warn { color: var(--warn); }
 .tk-d dd.full { grid-column: 1 / -1; }
 .tk-f > .avatar { flex: none; }
+
+/* Dokumen cetak (Admin → PDF): selalu terang, lebar A4, tabel tidak terpotong antar halaman. */
+.doc { --ink: #1f2328; --ink2: #5b6470; --line: #cfd4dc; --panel: #fff; --hover: #f0f1f4; background: #fff; color: #1f2328; max-width: 840px; margin: 0 auto; padding: 24px 28px 48px; min-height: 100%; font-size: 12px; }
+.doc-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 20px; border: 1px solid #cfd4dc; border-radius: 8px; background: #f6f7f9; }
+.doc-head { border-bottom: 2px solid #1f2328; padding-bottom: 10px; margin-bottom: 6px; }
+.doc-head h1 { font-size: 20px; } .doc-head p { color: #5b6470; margin-top: 2px; }
+.doc h2 { font-size: 15px; margin: 22px 0 8px; break-after: avoid; }
+.doc h3 { font-size: 12px; margin: 14px 0 6px; color: #1f2328; text-transform: none; letter-spacing: 0; break-after: avoid; }
+.doc h3 span { font-weight: 400; color: #5b6470; }
+.doc p { margin: 4px 0; } .doc .note { color: #5b6470; font-size: 11px; }
+.doc ul { margin: 2px 0 0; padding-left: 18px; }
+.doc table { width: 100%; border-collapse: collapse; margin: 4px 0 6px; }
+.doc th, .doc td { border: 1px solid #cfd4dc; padding: 4px 7px; text-align: left; vertical-align: top; }
+.doc th { background: #eef0f3; font-weight: 600; }
+.doc .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc tr { break-inside: avoid; } .doc .tot td { font-weight: 650; background: #f6f7f9; }
+.doc .blk { break-inside: avoid; margin-top: 6px; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; height: auto; }
+  .no-print { display: none !important; }
+  .doc { max-width: none; padding: 0; }
+  .doc .brk { break-before: page; }
+  .doc th, .doc .tot td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

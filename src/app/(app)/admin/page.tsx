@@ -49,6 +49,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <>
       <Topbar title="Admin" desc="Kelola akun, production type, dan nama project." />
       <div className="content">
+        <div className="row"><a className="btn" href="/admin/pdf">Unduh PDF (akun, production type, rincian tahap)</a></div>
         {sp.ok ? <div className="alert good">Tersimpan.</div> : null}
         {sp.e && ERR[sp.e] ? <div className="alert crit">{ERR[sp.e]}</div> : null}
         <section className="panel">
