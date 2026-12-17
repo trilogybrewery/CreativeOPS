@@ -87,7 +87,7 @@ async function SetupForm({ t, go }: { t: Row; go: boolean }) {
         <input className="field" name="qty" type="number" min={1} step={1} defaultValue={t.qty || 1} required />
       </label>
       {/^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? (
-        <p className="full small muted">Target selesai produksi mengikuti deadline akhir ticket: {fmtDate(t.deadline)}, pukul 19.00.</p>
+        <p className="full small muted">Target selesai produksi mengikuti deadline akhir ticket: {fmtDate(t.deadline)}, pukul 16.30.</p>
       ) : (
         <label className="f full">
           Target selesai produksi (opsional)

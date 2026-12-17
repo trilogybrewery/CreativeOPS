@@ -52,6 +52,9 @@ export const SLA = {
   // Target selesai produksi: akhir jam kerja, sekian hari kerja sebelum deadline akhir.
   // Sisa harinya untuk QC, revisi, dan Final Approval.
   productionLeadWorkdays: 2,
+  // Target selesai produksi: jam ini (WIB) di tanggal deadline akhir ticket.
+  productionTargetHour: 16,
+  productionTargetMinute: 30,
   qcWorkHours: 2, // QC maksimal 2 jam kerja sejak submit
   approvalWorkHours: 9, // Final Approval maksimal 1 hari kerja (9 jam kerja)
   // Kalau ticket masuk sebuah tahap padahal jadwal bakunya sudah lewat

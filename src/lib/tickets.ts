@@ -102,13 +102,15 @@ export async function estimateProductionDue(t: Ticket, picId: number | null, now
   }
   return addWorkHours(now, Math.max(total, 1));
 }
+/** Target selesai produksi untuk sebuah tanggal deadline: 16.30 WIB di hari itu. */
+export const productionDeadline = (ymd: string) => atWib(ymd, SLA.productionTargetHour, SLA.productionTargetMinute);
 const hasDeadline = (t: Row) => /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '');
 /**
- * Target selesai produksi = tanggal deadline akhir ticket, sampai akhir jam kerja (19.00 WIB).
+ * Target selesai produksi = tanggal deadline akhir ticket, pukul 16.30 WIB.
  * Hanya ticket tanpa deadline yang memakai target isian AD atau estimasi jam kerja dari sekarang.
  */
 async function productionTarget(t: Ticket, now: Date, given?: Date | null) {
-  if (hasDeadline(t)) return atWib(t.deadline, 19);
+  if (hasDeadline(t)) return productionDeadline(t.deadline);
   return given || await estimateProductionDue(t, t.pic_id, now);
 }
 async function computeDue(t: Ticket, stage: number, now: Date, given?: Date | null): Promise<Date | null> {
@@ -210,7 +212,7 @@ export async function updateTicket(u: User, t: Ticket, x: Record<string, string>
   // Target produksi selalu mengikuti deadline: kalau deadline diubah saat ticket di Production, target ikut pindah.
   const fresh = (await getTicket(t.id))!;
   if (fresh.stage === 5 && hasDeadline(fresh) && fresh.deadline !== t.deadline) {
-    const due = atWib(fresh.deadline, 19).toISOString();
+    const due = productionDeadline(fresh.deadline).toISOString();
     await run('UPDATE tickets SET stage_due = ? WHERE id = ?', due, t.id);
     await run('UPDATE stage_log SET due_at = ? WHERE ticket_id = ? AND stage = 5 AND left_at IS NULL', due, t.id);
   }
