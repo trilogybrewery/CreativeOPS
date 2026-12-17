@@ -102,21 +102,19 @@ export async function estimateProductionDue(t: Ticket, picId: number | null, now
   }
   return addWorkHours(now, Math.max(total, 1));
 }
+const hasDeadline = (t: Row) => /^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '');
 /**
- * Target selesai produksi: akhir jam kerja, SLA.productionLeadWorkdays hari kerja sebelum deadline akhir.
- * Kalau waktu itu sudah lewat atau lebih cepat dari estimasi pengerjaan (deadline mepet, antrean
- * PIC panjang, atau ticket tanpa deadline), dipakai estimasi jam kerja dari sekarang.
+ * Target selesai produksi = tanggal deadline akhir ticket, sampai akhir jam kerja (19.00 WIB).
+ * Hanya ticket tanpa deadline yang memakai target isian AD atau estimasi jam kerja dari sekarang.
  */
-async function productionTarget(t: Ticket, now: Date) {
-  const est = await estimateProductionDue(t, t.pic_id, now);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '')) return est;
-  const lead = workdaysBefore(t.deadline, SLA.productionLeadWorkdays);
-  return lead.getTime() > est.getTime() ? lead : est;
+async function productionTarget(t: Ticket, now: Date, given?: Date | null) {
+  if (hasDeadline(t)) return atWib(t.deadline, 19);
+  return given || await estimateProductionDue(t, t.pic_id, now);
 }
 async function computeDue(t: Ticket, stage: number, now: Date, given?: Date | null): Promise<Date | null> {
   // SLA baru berjalan setelah ticket di-assign ke tim produksi: tahap 1–4 tidak punya batas waktu tahap.
   if (stage <= 4) return null;
-  if (stage === 5) return given || await productionTarget(t, now);
+  if (stage === 5) return productionTarget(t, now, given);
   if (stage === 6) return addWorkHours(now, SLA.qcWorkHours);
   if (stage === 7) return addWorkHours(now, SLA.approvalWorkHours);
   if (t.publish_date) {
@@ -209,6 +207,13 @@ export async function updateTicket(u: User, t: Ticket, x: Record<string, string>
   }
   if (!set.length) return;
   await run(`UPDATE tickets SET ${set.join(', ')} WHERE id = ?`, ...val, t.id);
+  // Target produksi selalu mengikuti deadline: kalau deadline diubah saat ticket di Production, target ikut pindah.
+  const fresh = (await getTicket(t.id))!;
+  if (fresh.stage === 5 && hasDeadline(fresh) && fresh.deadline !== t.deadline) {
+    const due = atWib(fresh.deadline, 19).toISOString();
+    await run('UPDATE tickets SET stage_due = ? WHERE id = ?', due, t.id);
+    await run('UPDATE stage_log SET due_at = ? WHERE ticket_id = ? AND stage = 5 AND left_at IS NULL', due, t.id);
+  }
   await logEvent(t.id, u.id, 'edit', 'Brief / detail diperbarui');
 }
 
@@ -296,7 +301,7 @@ export async function setup(u: User, t: Ticket, x: { picId: number; type: string
     const fresh = (await getTicket(t.id))!;
     await notify([pic.id], `Ticket baru untuk kamu: ${label(t)}. Target selesai ${fmtDateTime(fresh.stage_due)}.`, t.id);
   } else if (t.stage === 5) {
-    if (given && !isNaN(given.getTime())) {
+    if (!hasDeadline(t) && given && !isNaN(given.getTime())) {
       await run('UPDATE tickets SET stage_due = ? WHERE id = ?', given.toISOString(), t.id);
       await run('UPDATE stage_log SET due_at = ? WHERE ticket_id = ? AND left_at IS NULL', given.toISOString(), t.id);
     }

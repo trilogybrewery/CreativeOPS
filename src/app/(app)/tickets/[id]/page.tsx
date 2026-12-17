@@ -86,11 +86,15 @@ async function SetupForm({ t, go }: { t: Row; go: boolean }) {
         Jumlah
         <input className="field" name="qty" type="number" min={1} step={1} defaultValue={t.qty || 1} required />
       </label>
-      <label className="f full">
-        Target selesai produksi (opsional)
-        <input className="field" name="due" type="datetime-local" />
-        <span className="small muted" style={{ fontWeight: 400 }}>Kalau dikosongkan: {SLA.productionLeadWorkdays} hari kerja sebelum deadline akhir, pukul 19.00. Kalau deadline terlalu mepet, dihitung dari estimasi production type ditambah antrean ticket PIC itu.</span>
-      </label>
+      {/^\d{4}-\d{2}-\d{2}$/.test(t.deadline || '') ? (
+        <p className="full small muted">Target selesai produksi mengikuti deadline akhir ticket: {fmtDate(t.deadline)}, pukul 19.00.</p>
+      ) : (
+        <label className="f full">
+          Target selesai produksi (opsional)
+          <input className="field" name="due" type="datetime-local" />
+          <span className="small muted" style={{ fontWeight: 400 }}>Ticket ini belum punya deadline. Kalau dikosongkan, target dihitung dari estimasi production type ditambah antrean ticket PIC itu.</span>
+        </label>
+      )}
       <div className="full"><button className="btn pri">{go ? 'Assign & mulai produksi →' : 'Simpan perubahan'}</button></div>
     </form>
   );
