@@ -25,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '9';
+const SCHEMA_VERSION = '10';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -67,6 +67,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS notif_dedupe ON notifications(user_id, dedupe)
 CREATE INDEX IF NOT EXISTS notif_user ON notifications(user_id, read_at);
 CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL, data TEXT NOT NULL, at TEXT);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS production_breakdown(
   id INTEGER PRIMARY KEY, category TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, stage TEXT NOT NULL,
   easy_min REAL NOT NULL DEFAULT 0, hard_min REAL NOT NULL DEFAULT 0);

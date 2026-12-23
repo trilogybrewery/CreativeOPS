@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import * as A from '@/app/actions';
+import { run } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,11 +49,31 @@ function failPage(name: string, e: unknown) {
   return new Response(html, { status: 500, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
+/** Percobaan yang sama sudah pernah diterima: jangan jalankan dua kali, minta pengguna mengecek. */
+function repeatPage() {
+  const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cek dulu</title>
+<body style="font: 15px/1.5 system-ui, sans-serif; max-width: 620px; margin: 48px auto; padding: 0 16px">
+<h2>Server sempat sibuk</h2>
+<p>Perubahanmu <b>mungkin sudah tersimpan</b>. Supaya tidak tersimpan dobel, sistem tidak mengulanginya otomatis.</p>
+<p>Kembali ke halaman sebelumnya, muat ulang, lalu cek dulu. Kalau belum masuk, ulangi sekali lagi.</p>
+<p><a href="javascript:history.back()">← Kembali</a></p></body>`;
+  return new Response(html, { status: 409, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
 export async function POST(req: NextRequest, ctx: { params: Promise<{ name: string }> }) {
   if (!sameOrigin(req)) return new Response('Forbidden', { status: 403 });
   const { name } = await ctx.params;
   const fn = (A as unknown as Record<string, unknown>)[name];
   if (!name.endsWith('Action') || NOT_FORMS.has(name) || typeof fn !== 'function') return new Response('Not found', { status: 404 });
+  // Pengulangan otomatis (service worker) memakai nomor percobaan. Nomor dicatat sebelum action jalan:
+  // kalau nomor yang sama datang lagi, percobaan pertama sudah sempat sampai sini dan mungkin sudah
+  // tersimpan, jadi tidak dijalankan ulang. Kalau percobaan pertama gagal sebelum sampai sini
+  // (server baru bangun lalu kena batas CPU), nomornya belum tercatat dan aman dijalankan.
+  const attempt = req.headers.get('x-co-attempt') || '';
+  if (/^[\w-]{16,64}$/.test(attempt)) {
+    const r = await run('INSERT OR IGNORE INTO attempts(id, at) VALUES (?, ?)', attempt, new Date().toISOString());
+    if (!r.changes) return repeatPage();
+  }
   const fd = await req.formData();
   try {
     await (fn as (fd: FormData) => Promise<unknown>)(fd);

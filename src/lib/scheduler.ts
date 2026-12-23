@@ -16,6 +16,8 @@ export async function tick() {
   await setSetting('last_tick', String(now.getTime()));
 
   const iso = now.toISOString();
+  // Catatan percobaan kirim form (untuk pengulangan otomatis yang aman) cukup disimpan sehari.
+  await run('DELETE FROM attempts WHERE at < ?', new Date(now.getTime() - 864e5).toISOString());
   const day = today();
   const { dow, hm, minute } = wibParts(now);
   const workday = WORK.days.includes(dow);

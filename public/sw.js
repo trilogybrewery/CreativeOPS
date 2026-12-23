@@ -11,10 +11,10 @@ const RETRY_WAIT = [400, 900, 1800];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function isLimitError(res) {
-  if (res.status < 500 || !(res.headers.get('content-type') || '').includes('text/html')) return false;
+  if (res.status < 400 || !(res.headers.get('content-type') || '').includes('text/html')) return false;
   try {
     const t = await res.clone().text();
-    return t.includes('Error 1102') || t.includes('exceeded resource limits');
+    return t.includes('exceeded resource limits') || /cf-error-code[^>]*>\s*1102/.test(t) || t.includes('Error 1102');
   } catch (e) {
     return false;
   }
@@ -40,8 +40,41 @@ async function fetchWithRetry(req) {
   return res;
 }
 
+/*
+ * Kirim form (POST /api/act/..., bukan unggah file): tiap kiriman diberi nomor percobaan. Server
+ * mencatat nomor itu sebelum menjalankan aksinya, jadi kalau kiriman pertama gagal sebelum sempat
+ * diproses, pengulangan dengan nomor yang sama aman dijalankan; kalau sudah sempat diproses,
+ * server menolak pengulangan dan meminta pengguna mengecek (tidak tersimpan dobel).
+ */
+const SAVE_FAIL_PAGE = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Belum tersimpan</title></head><body style="font:15px/1.5 system-ui,sans-serif;max-width:620px;margin:48px auto;padding:0 16px">
+<h2>Server sedang sibuk</h2><p>Perubahan terakhir <b>kemungkinan belum tersimpan</b>. Kembali ke halaman sebelumnya, muat ulang, cek dulu, lalu ulangi kalau belum masuk.</p>
+<p><a href="javascript:history.back()">← Kembali</a></p></body></html>`;
+
+async function postWithRetry(req) {
+  const body = await req.arrayBuffer();
+  const headers = new Headers(req.headers);
+  headers.set('x-co-attempt', self.crypto.randomUUID());
+  const send = () => fetch(req.url, { method: 'POST', headers, body, redirect: 'manual', credentials: 'same-origin', referrer: req.referrer });
+  let res = await send();
+  for (const ms of RETRY_WAIT) {
+    if (!(await isLimitError(res))) return res;
+    await wait(ms);
+    res = await send();
+  }
+  if (await isLimitError(res)) {
+    return new Response(SAVE_FAIL_PAGE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method === 'POST' && new URL(req.url).origin === self.location.origin && new URL(req.url).pathname.startsWith('/api/act/')
+    && (req.headers.get('content-type') || '').includes('application/x-www-form-urlencoded')) {
+    event.respondWith(postWithRetry(req));
+    return;
+  }
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   // File statis dan unduhan file tidak lewat sini: tidak pernah kena error ini dan bisa berukuran besar.
   const path = new URL(req.url).pathname;
