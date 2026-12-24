@@ -25,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '10';
+const SCHEMA_VERSION = '11';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS files(
 CREATE INDEX IF NOT EXISTS files_ticket ON files(ticket_id);
 CREATE TABLE IF NOT EXISTS notifications(
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, ticket_id INTEGER, text TEXT NOT NULL,
-  at TEXT NOT NULL, read_at TEXT, dedupe TEXT);
+  at TEXT NOT NULL, read_at TEXT, dedupe TEXT, pushed INTEGER NOT NULL DEFAULT 1);
 CREATE UNIQUE INDEX IF NOT EXISTS notif_dedupe ON notifications(user_id, dedupe) WHERE dedupe IS NOT NULL;
 CREATE INDEX IF NOT EXISTS notif_user ON notifications(user_id, read_at);
 CREATE TABLE IF NOT EXISTS push_subs(endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL, data TEXT NOT NULL, at TEXT);
@@ -195,6 +195,12 @@ async function init(d: D1Database) {
   // Skema 6: jam kerja aktual per ticket (diisi PIC saat submit ke QC). Database lama belum punya kolomnya.
   try {
     await d.prepare('ALTER TABLE tickets ADD COLUMN actual_hours REAL').run();
+  } catch (e: any) {
+    if (!/duplicate column/i.test(String(e?.message || e))) throw e;
+  }
+  // Skema 11: push notif dikirim di permintaan terpisah; pushed = 0 berarti push-nya belum dikirim.
+  try {
+    await d.prepare('ALTER TABLE notifications ADD COLUMN pushed INTEGER NOT NULL DEFAULT 1').run();
   } catch (e: any) {
     if (!/duplicate column/i.test(String(e?.message || e))) throw e;
   }

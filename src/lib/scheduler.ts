@@ -1,6 +1,6 @@
-import { all, get, getSetting, run, setSetting, Row } from './db';
+import { all, get, getSetting, later, run, setSetting, Row } from './db';
 import { STAGES, WORK } from './config';
-import { notify } from './notify';
+import { flushPushes, notify } from './notify';
 import { adIds, brandIds, cdIds, ownersOf, requesterIds } from './tickets';
 import { lastWorkdayOfMonth, today, fmtYm, wibParts, ymd } from './time';
 
@@ -16,6 +16,7 @@ export async function tick() {
   await setSetting('last_tick', String(now.getTime()));
 
   const iso = now.toISOString();
+  later(flushPushes());
   // Catatan percobaan kirim form (untuk pengulangan otomatis yang aman) cukup disimpan sehari.
   await run('DELETE FROM attempts WHERE at < ?', new Date(now.getTime() - 864e5).toISOString());
   const day = today();

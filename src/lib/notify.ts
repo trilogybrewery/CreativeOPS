@@ -41,16 +41,81 @@ async function pushTo(userId: number, text: string, ticketId?: number | null) {
   );
 }
 
+/*
+ * Push dikirim di permintaan TERPISAH (POST /api/push/send), bukan di permintaan aksi user.
+ * Enkripsi push memakan CPU; kalau ikut di permintaan aksi, aksi itu bisa melewati batas CPU
+ * 10 ms paket gratis Cloudflare dan gagal (Error 1102). Dengan dipisah, yang paling buruk
+ * hanya satu push yang tidak terkirim, sedangkan aksi user tetap berhasil.
+ */
+let originSeen = '';
+async function appOrigin() {
+  try {
+    const { headers } = await import('next/headers');
+    const h = await headers();
+    const host = h.get('x-forwarded-host') || h.get('host');
+    if (host && !host.endsWith('.internal')) {
+      const proto = /^(localhost|127\.)/.test(host) ? 'http' : 'https';
+      const o = `${proto}://${host}`;
+      if (o !== originSeen) {
+        originSeen = o;
+        if ((await getSetting('app_origin')) !== o) await setSetting('app_origin', o);
+      }
+      return o;
+    }
+  } catch {}
+  return originSeen || (await getSetting('app_origin')) || '';
+}
+export async function pushKey() {
+  let k = await getSetting('push_key');
+  if (!k) {
+    k = b64u(crypto.getRandomValues(new Uint8Array(24)));
+    await setSetting('push_key', k);
+  }
+  return k;
+}
+/** Kirim push satu notifikasi. Hanya sekali: baris ditandai dulu, baru dikirim. */
+export async function sendPush(id: number) {
+  const r = await run('UPDATE notifications SET pushed = 1 WHERE id = ? AND pushed = 0', id);
+  if (!r.changes) return false;
+  const n = await get('SELECT user_id, ticket_id, text FROM notifications WHERE id = ?', id);
+  if (n) await pushTo(n.user_id as number, n.text as string, n.ticket_id as number | null);
+  return true;
+}
+/** Minta permintaan terpisah mengirim push-nya; kalau tidak bisa, kirim langsung di sini (cara lama). */
+export async function dispatchPush(ids: number[]) {
+  if (!ids.length) return;
+  const origin = await appOrigin();
+  const key = origin ? await pushKey() : '';
+  await Promise.all(ids.map(async (id) => {
+    try {
+      if (!origin) throw new Error('alamat aplikasi belum diketahui');
+      const r = await fetch(`${origin}/api/push/send`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-co-key': key }, body: JSON.stringify({ id }) });
+      if (!r.ok) throw new Error(`status ${r.status}`);
+    } catch (e: any) {
+      console.error('[push] kirim terpisah gagal, kirim langsung:', e?.message || e);
+      await sendPush(id);
+    }
+  }));
+}
+/** Push yang belum terkirim (misalnya permintaan pengirimnya terputus): dicoba lagi dari cron. */
+export async function flushPushes() {
+  const now = Date.now();
+  const rows = await all('SELECT id FROM notifications WHERE pushed = 0 AND at < ? AND at > ? ORDER BY id LIMIT 5', new Date(now - 60_000).toISOString(), new Date(now - 6 * 3600_000).toISOString());
+  await dispatchPush(rows.map((x) => x.id as number));
+}
+
 /**
  * Kirim notifikasi ke daftar user: masuk ke lonceng di aplikasi dan, kalau user
  * sudah mengizinkan, jadi push notif. `dedupe` mencegah pesan terjadwal terkirim dua kali.
- * Push dikirim setelah respons selesai, supaya aksi user tidak menunggu.
+ * Push dikirim setelah respons selesai dan di permintaan terpisah, supaya aksi user tidak terbebani.
  */
 export async function notify(userIds: (number | null | undefined)[], text: string, ticketId?: number | null, dedupe?: string | null) {
   const ids = Array.from(new Set(userIds.filter((x): x is number => !!x)));
   const at = new Date().toISOString();
+  const made: number[] = [];
   for (const id of ids) {
-    const r = await run('INSERT OR IGNORE INTO notifications(user_id, ticket_id, text, at, dedupe) VALUES (?,?,?,?,?)', id, ticketId ?? null, text, at, dedupe ?? null);
-    if (r.changes) later(pushTo(id, text, ticketId));
+    const r = await run('INSERT OR IGNORE INTO notifications(user_id, ticket_id, text, at, dedupe, pushed) VALUES (?,?,?,?,?,0)', id, ticketId ?? null, text, at, dedupe ?? null);
+    if (r.changes) made.push(r.lastInsertRowid);
   }
+  if (made.length) later(dispatchPush(made));
 }
