@@ -14,7 +14,7 @@ const go = (to: string) => new Response(null, { status: 303, headers: { Location
 export async function POST(req: NextRequest) {
   // Form hanya boleh dikirim dari halaman aplikasi ini sendiri.
   const origin = req.headers.get('origin');
-  if (origin && new URL(origin).host !== req.headers.get('host')) return go('/login');
+  if (origin && (URL.canParse(origin) ? new URL(origin).host : '') !== req.headers.get('host')) return go('/login');
 
   const fd = await req.formData();
   const username = String(fd.get('username') ?? '').trim().toLowerCase();

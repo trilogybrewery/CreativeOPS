@@ -25,7 +25,7 @@ export function later(p: Promise<unknown>) {
   } catch {}
 }
 
-const SCHEMA_VERSION = '11';
+const SCHEMA_VERSION = '12';
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -204,6 +204,8 @@ async function init(d: D1Database) {
   } catch (e: any) {
     if (!/duplicate column/i.test(String(e?.message || e))) throw e;
   }
+  // Skema 12: cron mencari push yang belum terkirim tiap beberapa menit; indeks ini membuatnya tidak membaca seluruh tabel.
+  await d.prepare('CREATE INDEX IF NOT EXISTS notif_unpushed ON notifications(pushed) WHERE pushed = 0').run();
   const seeded = await d.prepare("SELECT 1 AS x FROM settings WHERE k = 'seeded'").first();
   if (!seeded) {
     try {
@@ -259,12 +261,24 @@ async function conn(): Promise<D1Database> {
 }
 const clean = (p: Bind[]) => p.map((x) => (x === undefined ? null : x));
 
+/** Gangguan sesaat di sisi database (bukan salah query): aman dicoba lagi untuk perintah BACA. */
+const TRANSIENT = /network connection lost|connection (was )?(reset|closed)|storage (caused object to be )?reset|internal error|overloaded|timed? ?out|cannot resolve d1/i;
+async function reading<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e: any) {
+    if (!TRANSIENT.test(String(e?.message || e))) throw e;
+    console.error('[db] gangguan sesaat, coba lagi:', e?.message || e);
+    await new Promise((r) => setTimeout(r, 200));
+    return fn();
+  }
+}
 export async function get(sql: string, ...p: Bind[]): Promise<Row | undefined> {
-  const r = await (await conn()).prepare(sql).bind(...clean(p)).first<Row>();
+  const r = await reading(async () => (await conn()).prepare(sql).bind(...clean(p)).first<Row>());
   return r ?? undefined;
 }
 export async function all(sql: string, ...p: Bind[]): Promise<Row[]> {
-  return ((await (await conn()).prepare(sql).bind(...clean(p)).all<Row>()).results || []) as Row[];
+  return ((await reading(async () => (await conn()).prepare(sql).bind(...clean(p)).all<Row>())).results || []) as Row[];
 }
 export async function run(sql: string, ...p: Bind[]): Promise<{ changes: number; lastInsertRowid: number }> {
   const r = await (await conn()).prepare(sql).bind(...clean(p)).run();

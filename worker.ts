@@ -2,8 +2,49 @@
 // @ts-ignore file ini dibuat saat build
 import handler from './.open-next/worker.js';
 
+const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+
+/*
+ * Next.js menjawab kegagalan tak terduga dengan teks polos "Internal Server Error" tanpa keterangan.
+ * Di sini jawaban itu diganti halaman yang menyebut penyebab yang bisa dikenali (database menolak,
+ * kuota harian habis, dll.), supaya bisa dilaporkan apa adanya. Permintaan API (bukan halaman) tidak diubah.
+ */
+async function explain(req: Request, res: Response, env: CloudflareEnv, thrown?: unknown): Promise<Response> {
+  let db = 'OK';
+  try {
+    await env.DB.prepare('SELECT 1 AS x').first();
+  } catch (e: any) {
+    db = String(e?.message || e).slice(0, 400);
+  }
+  const quota = /limit|quota|exceeded/i.test(db);
+  const why = db !== 'OK'
+    ? (quota ? 'Kuota harian database paket gratis sudah habis. Biasanya pulih sendiri pukul 07.00 WIB.' : 'Database sedang tidak bisa dihubungi. Biasanya pulih sendiri dalam beberapa menit.')
+    : 'Server gagal memproses permintaan ini. Database dalam keadaan baik.';
+  const detail = [`database: ${db}`, thrown ? `error: ${String((thrown as Error)?.message || thrown).slice(0, 400)}` : '', `${req.method} ${new URL(req.url).pathname}`, new Date().toISOString()].filter(Boolean).join('\n');
+  console.error('[500]', detail);
+  const html = `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gangguan server</title>
+<body style="font: 15px/1.5 system-ui, sans-serif; max-width: 620px; margin: 48px auto; padding: 0 16px">
+<h2>Gangguan server</h2><p>${esc(why)}</p>
+<p>Kalau baru saja menyimpan sesuatu, muat ulang halaman sebelumnya dan cek dulu sebelum mengulang.</p>
+<pre style="white-space: pre-wrap; background: #f3f3f3; color: #111; padding: 12px; border-radius: 8px">${esc(detail)}</pre>
+<p><a href="javascript:location.reload()">Coba lagi</a> · <a href="javascript:history.back()">Kembali</a></p></body></html>`;
+  return new Response(html, { status: res.status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
 export default {
-  fetch: handler.fetch,
+  async fetch(req: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+    const wantsPage = (req.headers.get('accept') || '').includes('text/html');
+    let res: Response;
+    try {
+      res = await handler.fetch(req, env, ctx);
+    } catch (e) {
+      if (!wantsPage) throw e;
+      return explain(req, new Response(null, { status: 500 }), env, e);
+    }
+    // Halaman error buatan aplikasi sendiri (HTML) dibiarkan; yang diganti hanya jawaban 500 polos / kosong.
+    if (wantsPage && res.status === 500 && !(res.headers.get('content-type') || '').includes('text/html')) return explain(req, res, env);
+    return res;
+  },
   async scheduled(_event: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
     ctx.waitUntil(handler.fetch(new Request('https://cron.internal/api/cron', { method: 'POST' }), env, ctx));
   },

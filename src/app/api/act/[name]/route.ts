@@ -69,12 +69,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ name: stri
   // kalau nomor yang sama datang lagi, percobaan pertama sudah sempat sampai sini dan mungkin sudah
   // tersimpan, jadi tidak dijalankan ulang. Kalau percobaan pertama gagal sebelum sampai sini
   // (server baru bangun lalu kena batas CPU), nomornya belum tercatat dan aman dijalankan.
-  const attempt = req.headers.get('x-co-attempt') || '';
-  if (/^[\w-]{16,64}$/.test(attempt)) {
-    const r = await run('INSERT OR IGNORE INTO attempts(id, at) VALUES (?, ?)', attempt, new Date().toISOString());
-    if (!r.changes) return repeatPage();
+  let fd: FormData;
+  try {
+    const attempt = req.headers.get('x-co-attempt') || '';
+    if (/^[\w-]{16,64}$/.test(attempt)) {
+      const r = await run('INSERT OR IGNORE INTO attempts(id, at) VALUES (?, ?)', attempt, new Date().toISOString());
+      if (!r.changes) return repeatPage();
+    }
+    fd = await req.formData();
+  } catch (e) {
+    return failPage(name, e);
   }
-  const fd = await req.formData();
   try {
     await (fn as (fd: FormData) => Promise<unknown>)(fd);
   } catch (e) {
