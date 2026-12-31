@@ -2,6 +2,18 @@
 // @ts-ignore file ini dibuat saat build
 import handler from './.open-next/worker.js';
 
+// Pesan error terakhir dari aplikasi (console.error), disimpan di memori untuk ditampilkan di halaman gangguan.
+const recent: string[] = [];
+const origError = console.error.bind(console);
+console.error = (...a: unknown[]) => {
+  try {
+    const line = a.map((x) => (x instanceof Error ? `${x.name}: ${x.message}\n${(x.stack || '').split('\n').slice(1, 4).join('\n')}` : typeof x === 'string' ? x : JSON.stringify(x))).join(' ');
+    recent.push(`${new Date().toISOString().slice(11, 19)} ${line.slice(0, 500)}`);
+    if (recent.length > 6) recent.shift();
+  } catch {}
+  origError(...a);
+};
+
 const esc = (x: string) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 
 /*
@@ -20,7 +32,7 @@ async function explain(req: Request, res: Response, env: CloudflareEnv, thrown?:
   const why = db !== 'OK'
     ? (quota ? 'Kuota harian database paket gratis sudah habis. Biasanya pulih sendiri pukul 07.00 WIB.' : 'Database sedang tidak bisa dihubungi. Biasanya pulih sendiri dalam beberapa menit.')
     : 'Server gagal memproses permintaan ini. Database dalam keadaan baik.';
-  const detail = [`database: ${db}`, thrown ? `error: ${String((thrown as Error)?.message || thrown).slice(0, 400)}` : '', `${req.method} ${new URL(req.url).pathname}`, new Date().toISOString()].filter(Boolean).join('\n');
+  const detail = [`database: ${db}`, thrown ? `error: ${String((thrown as Error)?.message || thrown).slice(0, 400)}` : '', `${req.method} ${new URL(req.url).pathname}`, new Date().toISOString(), recent.length ? `\ncatatan error terakhir:\n${recent.join('\n')}` : 'catatan error: (kosong)'].filter(Boolean).join('\n');
   console.error('[500]', detail);
   const html = `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gangguan server</title>
 <body style="font: 15px/1.5 system-ui, sans-serif; max-width: 620px; margin: 48px auto; padding: 0 16px">
@@ -34,16 +46,29 @@ async function explain(req: Request, res: Response, env: CloudflareEnv, thrown?:
 export default {
   async fetch(req: Request, env: CloudflareEnv, ctx: ExecutionContext) {
     const wantsPage = (req.headers.get('accept') || '').includes('text/html');
-    let res: Response;
-    try {
-      res = await handler.fetch(req, env, ctx);
-    } catch (e) {
-      if (!wantsPage) throw e;
-      return explain(req, new Response(null, { status: 500 }), env, e);
+    const isGet = req.method === 'GET' || req.method === 'HEAD';
+    // Halaman error buatan aplikasi sendiri (HTML) dibiarkan; yang ditangani hanya jawaban 500 polos / kosong.
+    const plain500 = (r: Response) => r.status === 500 && !(r.headers.get('content-type') || '').includes('text/html');
+    let res: Response | undefined;
+    let thrown: unknown;
+    // Membuka halaman (GET) aman diulang: kalau gagal, dicoba sekali lagi sebelum menampilkan gangguan.
+    for (let i = 0; i < (wantsPage && isGet ? 2 : 1); i++) {
+      if (i) await new Promise((r) => setTimeout(r, 300));
+      try {
+        thrown = undefined;
+        const r: Response = await handler.fetch(isGet ? req.clone() : req, env, ctx);
+        if (!plain500(r)) return r;
+        res = r;
+      } catch (e) {
+        thrown = e;
+        res = undefined;
+      }
     }
-    // Halaman error buatan aplikasi sendiri (HTML) dibiarkan; yang diganti hanya jawaban 500 polos / kosong.
-    if (wantsPage && res.status === 500 && !(res.headers.get('content-type') || '').includes('text/html')) return explain(req, res, env);
-    return res;
+    if (!wantsPage) {
+      if (thrown) throw thrown;
+      return res!;
+    }
+    return explain(req, res || new Response(null, { status: 500 }), env, thrown);
   },
   async scheduled(_event: ScheduledController, env: CloudflareEnv, ctx: ExecutionContext) {
     ctx.waitUntil(handler.fetch(new Request('https://cron.internal/api/cron', { method: 'POST' }), env, ctx));

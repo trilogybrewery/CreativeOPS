@@ -14,7 +14,7 @@ async function isLimitError(res) {
   if (res.status < 400 || !(res.headers.get('content-type') || '').includes('text/html')) return false;
   try {
     const t = await res.clone().text();
-    return t.includes('exceeded resource limits') || /cf-error-code[^>]*>\s*1102/.test(t) || t.includes('Error 1102');
+    return t.includes('exceeded resource limits') || t.includes('<title>Gangguan server</title>') || /cf-error-code[^>]*>\s*1102/.test(t) || t.includes('Error 1102');
   } catch (e) {
     return false;
   }
